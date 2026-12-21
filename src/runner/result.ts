@@ -1,28 +1,56 @@
 import type { SceneCall, SourcePosition } from '../scene/types.ts'
 
+interface RunError {
+  message: string
+  position?: SourcePosition
+}
+
+export interface MissingIcon {
+  name: string
+  size: number
+  position?: SourcePosition
+}
+
 export type RunResult =
-  | { type: 'done'; calls: SceneCall[] }
-  | { type: 'error'; message: string; position?: SourcePosition }
+  | {
+      type: 'done'
+      calls: SceneCall[]
+      /** Icons the code draws whose bitmaps were not given to the run. */
+      missingIcons: MissingIcon[]
+      /** Thrown by a draw callback, after all calls were recorded. */
+      drawError?: RunError
+    }
+  | ({ type: 'error' } & RunError)
+
+const MAX_ICON_SIZE = 512
+const MAX_ICONS = 500
 
 /**
  * Checks the shape of a message from the sandbox. Project code can post anything it likes, so only
- * `props` may stay unknown; `buildScene` checks those.
+ * `props` and `pixels` may stay unknown; `buildScene` checks those.
  */
 export function readRunResult(data: unknown): RunResult {
   if (isObject(data)) {
-    if (data.type === 'done' && Array.isArray(data.calls) && data.calls.every(isCall)) {
+    const { type, calls, missingIcons } = data
+    if (type === 'done' && isArrayOf(calls, isCall) && isArrayOf(missingIcons, isMissingIcon)) {
       return {
-        type: 'done',
-        calls: data.calls.map(({ method, props, position }) => ({
+        type,
+        calls: calls.map(({ method, props, pixels, position }) => ({
           method,
           props,
+          pixels,
           position: readPosition(position),
         })),
+        missingIcons: missingIcons.slice(0, MAX_ICONS).map(({ name, size, position }) => ({
+          name,
+          size,
+          position: readPosition(position),
+        })),
+        drawError: readError(data.drawError),
       }
     }
-    if (data.type === 'error' && typeof data.message === 'string') {
-      return { type: 'error', message: data.message, position: readPosition(data.position) }
-    }
+    const error = readError(data)
+    if (type === 'error' && error) return { type, ...error }
   }
   return { type: 'error', message: 'The code gave an unreadable result' }
 }
@@ -31,8 +59,26 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function isCall(value: unknown): value is { method: string; props: unknown; position: unknown } {
+function isArrayOf<T>(value: unknown, isItem: (item: unknown) => item is T): value is T[] {
+  return Array.isArray(value) && value.every(isItem)
+}
+
+function isCall(value: unknown): value is SceneCall {
   return isObject(value) && typeof value.method === 'string'
+}
+
+function isMissingIcon(value: unknown): value is MissingIcon {
+  return (
+    isObject(value) &&
+    typeof value.name === 'string' &&
+    isCount(value.size) &&
+    value.size <= MAX_ICON_SIZE
+  )
+}
+
+function readError(value: unknown): RunError | undefined {
+  if (!isObject(value) || typeof value.message !== 'string') return undefined
+  return { message: value.message, position: readPosition(value.position) }
 }
 
 function readPosition(value: unknown): SourcePosition | undefined {

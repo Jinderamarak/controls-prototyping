@@ -15,6 +15,8 @@ export interface Problem {
 export interface SceneCall {
   method: string
   props: unknown
+  /** What was drawn, for a display. */
+  pixels?: unknown
   position?: SourcePosition
 }
 
@@ -47,6 +49,8 @@ export interface Display {
   bezel: number
   resolution: [number, number]
   colors: DisplayColors
+  /** One byte (0 or 1) per pixel, row by row; null when nothing is drawn. */
+  pixels: Uint8Array | null
 }
 
 export type Shape =

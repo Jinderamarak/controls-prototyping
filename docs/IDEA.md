@@ -99,7 +99,7 @@ This is the riskiest part, so it gets a prototype early.
 - **Flow:** code → run → scene (enclosure, parts, framebuffers) → view. The scene is always derived and never saved.
 - **Lengths:** converted to millimetres when the scene is built; the original text and unit remain in the code.
 - **Panel:** SVG in millimetre units. Parts can take an optional depth later for 3D.
-- **Display:** 1-bit framebuffer drawn to a canvas, scaled without smoothing.
+- **Display:** 1-bit framebuffer, drawn as an SVG path of its lit pixels, so it stays sharp when a pixel is not a whole number of screen pixels.
 - **Fonts and icons:** bitmap fonts in a few sizes, so text stays sharp; icons are turned from vector into 1-bit at the requested size and loaded on demand.
 - **Running code:** in a Web Worker that is stopped on timeout, so an endless loop cannot freeze the editor. A shared project file is somebody else's code, so it must be isolated from the page, saved projects and the network.
 - **Format version:** a comment at the top of the file (`// controls-sim v1`), so old files can be recognised.

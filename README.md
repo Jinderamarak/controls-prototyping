@@ -21,4 +21,5 @@ npm run dev
 | `npm test`       | Tests (`npm run test:watch` to watch) |
 | `npm run lint`   | Oxlint                                |
 | `npm run format` | Prettier                              |
+| `npm run fonts`  | Rebuild the display fonts             |
 | `npm run check`  | Format check, lint, tests and build   |

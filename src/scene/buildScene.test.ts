@@ -55,6 +55,16 @@ test('lets written properties win over the display preset', () => {
   })
 })
 
+test('takes only pixels that fit the resolution', () => {
+  const props = { x: 5, y: 5, diagonal: 10, resolution: [3, 2] }
+  const pixelsOf = (pixels: unknown) =>
+    build(enclosure, { method: 'display', props, pixels }).scene?.parts[0]
+  const pixels = new Uint8Array(6)
+  expect(pixelsOf(pixels)).toMatchObject({ pixels })
+  expect(pixelsOf(new Uint8Array(7))).toMatchObject({ pixels: null })
+  expect(pixelsOf('forged')).toMatchObject({ pixels: null })
+})
+
 test('reports errors at the call and returns no scene', () => {
   expect(buildPart('button', { x: 5, y: 5 })).toEqual({
     scene: null,
@@ -75,6 +85,7 @@ test.each([
   ['display', { x: 5, y: 5, preset: 'oled-.96' }, 'did you mean "oled-0.96"?'],
   ['display', { x: 5, y: 5, preset: 'constructor' }, 'Unknown display preset'],
   ['display', { x: 5, y: 5, preset: 'oled-0.96', resolution: [128] }, '"resolution"'],
+  ['display', { x: 5, y: 5, diagonal: 9, resolution: [4096, 1] }, 'at most 2048'],
   ['display', { x: 5, y: 5, preset: 'oled-0.96', colors: 'oled-blu' }, 'mean "oled-blue"?'],
   ['display', { x: 5, y: 5, preset: 'oled-0.96', colors: { fg: 'red' } }, 'both "fg" and "bg"'],
 ])('rejects %s %j', (method, props, expected) => {

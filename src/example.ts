@@ -11,7 +11,6 @@ const temp = scene.encoder({ x: "70mm", y: "25mm", size: "15mm", color: "#888" }
 
 let target = 21;
 
-// Shown on the display from milestone 3
 main.draw((d) => {
   d.text(0, 0, "Living room", { font: "small" });
   d.line(0, 12, d.width - 1, 12);

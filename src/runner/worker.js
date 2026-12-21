@@ -1,11 +1,20 @@
-// Runs a project file and records its scene.* calls. Loaded as text into the sandbox (sandbox.ts),
-// so it cannot import anything. The page checks the recorded calls; nothing here is trusted.
-self.onmessage = ({ data: code }) => {
+// Runs a project file, records its scene.* calls and draws its displays. Loaded as text
+// (workerSource.ts), so it cannot import anything; FONTS, PRESET_RESOLUTIONS and createDrawing are
+// defined there. The page checks the result; nothing here is trusted.
+
+/** `icons` holds the bitmaps known so far, by `name@size`. */
+self.onmessage = ({ data: { code, icons } }) => {
   const MAX_PARTS = 1000
+  /** Also in buildScene.ts. */
+  const MAX_RESOLUTION = 2048
   const FILE = 'project.js'
   const PREFIX = '(function (scene) { "use strict"; '
 
   const calls = []
+  /** The displays to draw once the file has run. */
+  const drawings = []
+  /** Icons that were drawn but are not in `icons`, by the same key. */
+  const missingIcons = new Map()
 
   /** Position of the innermost project code on the stack. */
   function position(stack) {
@@ -14,6 +23,11 @@ self.onmessage = ({ data: code }) => {
     const line = Number(match[1])
     const column = Number(match[2])
     return { line, column: line === 1 ? Math.max(1, column - PREFIX.length) : column }
+  }
+
+  function describe(thrown) {
+    if (!(thrown instanceof Error)) return { message: `Thrown: ${String(toData(thrown))}` }
+    return { message: `${thrown.name}: ${thrown.message}`, position: position(thrown.stack) }
   }
 
   /** Copies a value into plain data that can be posted. */
@@ -30,7 +44,41 @@ self.onmessage = ({ data: code }) => {
 
   function record(method, props) {
     if (calls.length === MAX_PARTS) throw new Error(`More than ${MAX_PARTS} parts`)
-    calls.push({ method, props: toData(props), position: position(new Error().stack) })
+    const call = { method, props: toData(props), position: position(new Error().stack) }
+    calls.push(call)
+    return call
+  }
+
+  function getIcon(name, size) {
+    const key = `${name}@${size}`
+    const icon = icons.get(key)
+    if (!icon && !missingIcons.has(key)) {
+      missingIcons.set(key, { name, size, position: position(new Error().stack) })
+    }
+    return icon
+  }
+
+  /** Null when the resolution is wrong, which the page reports. */
+  function readResolution(props) {
+    const preset = props?.preset
+    const resolution =
+      props?.resolution ??
+      (Object.hasOwn(PRESET_RESOLUTIONS, preset) ? PRESET_RESOLUTIONS[preset] : null)
+    const isValid =
+      Array.isArray(resolution) &&
+      resolution.length === 2 &&
+      resolution.every((side) => Number.isInteger(side) && side > 0 && side <= MAX_RESOLUTION)
+    return isValid ? resolution : null
+  }
+
+  function draw({ call, callback }) {
+    const resolution = readResolution(call.props)
+    if (!resolution) return
+    const [width, height] = resolution
+    const pixels = new Uint8Array(width * height)
+    const returned = callback(createDrawing({ width, height, pixels, fonts: FONTS, getIcon }))
+    if (returned instanceof Promise) throw new Error('A draw callback must not be async')
+    call.pixels = pixels
   }
 
   function requireFunction(name, fn) {
@@ -46,14 +94,14 @@ self.onmessage = ({ data: code }) => {
       record('enclosure', props)
     },
     display(props) {
-      record('display', props)
+      const call = record('display', props)
       let drawn = false
       return Object.freeze({
-        // The content is drawn from milestone 3.
-        draw(fn) {
-          requireFunction('draw', fn)
+        draw(callback) {
+          requireFunction('draw', callback)
           if (drawn) throw new Error('A display can have only one draw callback')
           drawn = true
+          drawings.push({ call, callback })
         },
       })
     },
@@ -69,20 +117,22 @@ self.onmessage = ({ data: code }) => {
     after: (_ms, fn) => requireFunction('after', fn),
   })
 
-  let result
   try {
     // The prefix stays on the first line so that line numbers match the file.
     // oxlint-disable-next-line no-eval -- running project code is the purpose; the sandbox isolates it
     const run = (0, eval)(`${PREFIX}${code}\n})\n//# sourceURL=${FILE}`)
     run(scene)
-    result = { type: 'done', calls }
   } catch (error) {
-    const isError = error instanceof Error
-    result = {
-      type: 'error',
-      message: isError ? `${error.name}: ${error.message}` : `Thrown: ${String(toData(error))}`,
-      position: isError ? position(error.stack) : undefined,
-    }
+    self.postMessage({ type: 'error', ...describe(error) })
+    return
   }
-  self.postMessage(result)
+
+  let drawError
+  try {
+    drawings.forEach(draw)
+  } catch (error) {
+    // The calls are still sent, because a wrong part may be the cause.
+    drawError = describe(error)
+  }
+  self.postMessage({ type: 'done', calls, missingIcons: [...missingIcons.values()], drawError })
 }

@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { Picture } from '../runner/evaluate.ts'
 import type { Button, Display, Encoder, Part } from '../scene/types.ts'
 import type { TextEdit } from '../source/lengthLiteral.ts'
+import { pixelsToPath } from './pixelsToPath.ts'
 import { usePartDrag } from './usePartDrag.ts'
 
 interface PanelViewProps {
@@ -74,7 +75,9 @@ function PartView({ part }: { part: Part }) {
 }
 
 function DisplayView({ display }: { display: Display }) {
-  const { x, y, width, height, bezel, colors } = display
+  const { x, y, width, height, bezel, colors, pixels, resolution } = display
+  const [columns] = resolution
+  const lit = useMemo(() => pixels && pixelsToPath(pixels, columns), [pixels, columns])
   return (
     <>
       {bezel > 0 && (
@@ -88,6 +91,13 @@ function DisplayView({ display }: { display: Display }) {
         />
       )}
       <rect className="outline" x={x} y={y} width={width} height={height} fill={colors.bg} />
+      {lit && (
+        <path
+          d={lit}
+          fill={colors.fg}
+          transform={`translate(${x} ${y}) scale(${width / columns})`}
+        />
+      )}
     </>
   )
 }

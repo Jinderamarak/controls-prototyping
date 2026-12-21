@@ -84,7 +84,7 @@ Colours are any CSS colour: `"red"`, `"#222"`, `"rgb(20 20 20)"`.
 | `x`, `y` | length | required |
 | `preset` | panel name | none |
 | `diagonal` | length | required without `preset` |
-| `resolution` | `[width, height]` in pixels | required without `preset` |
+| `resolution` | `[width, height]` in pixels, at most 2048 each | required without `preset` |
 | `colors` | colour preset or `{ fg, bg }` | from `preset`, otherwise `"oled-white"` |
 | `bezel` | length, the same on all sides | `0` |
 
@@ -132,7 +132,7 @@ scene.button({ x: "50mm", y: "15mm", shape: "rect", width: "12mm", height: "6mm"
 - One callback per display; a second `draw` on the same display is an error.
 - It must be synchronous. An icon that is still loading is left out, and the screen redraws when it arrives.
 
-Coordinates are whole pixels from the top-left corner of the display. Anything outside the screen is cut off.
+Coordinates are whole pixels from the top-left corner of the display; fractions are rounded. Anything outside the screen is cut off.
 
 | Member | Draws |
 |---|---|
@@ -163,6 +163,14 @@ screen.draw((d) => {
   d.text(d.width / 2, 2, "Menu", { align: "center", color: "off" });
 });
 ```
+
+| Font | Height of a line | Height of a capital |
+|---|---|---|
+| `"small"` | 9 | 5 |
+| `"medium"` | 13 | 7 |
+| `"large"` | 27 | 15 |
+
+A line includes room for accents above and tails below. The fonts cover Latin letters, including Czech, and common symbols such as `°`, `²` and `µ`. A character that a font does not have is drawn as a box.
 
 Icons are Material Design Icons, named as in ESPHome: `"mdi:thermometer"`.
 
@@ -206,6 +214,7 @@ Errors are shown at the line, and the last good picture stays visible:
 - an unknown property or preset, with a suggestion for likely typos (`widht` → `width`)
 - a missing required property, or one that does not fit the shape (`size` on a rectangular button)
 - an invalid length or colour
+- an unknown icon or drawing option
 - no enclosure, or more than one
 
 A part that reaches outside the enclosure is only a warning.

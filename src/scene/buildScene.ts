@@ -16,6 +16,9 @@ type IsColor = (value: string) => boolean
 
 const CONTROL_PROPS = ['x', 'y', 'shape', 'size', 'width', 'height', 'radius', 'color']
 
+/** Also in worker.js. */
+const MAX_RESOLUTION = 2048
+
 /** Rounding tolerance, so that a part exactly at the edge is not reported. */
 const EPSILON = 1e-6
 
@@ -112,6 +115,7 @@ function readDisplay(props: Props): Display {
     bezel: props.length('bezel', { min: 'zero', fallback: 0 }),
     resolution,
     colors: props.displayColors(preset?.colors ?? 'oled-white'),
+    pixels: props.pixels(resolution),
   }
 }
 
@@ -258,11 +262,17 @@ class Props {
     if (value === undefined) {
       this.missing('resolution')
     } else if (Array.isArray(value) && value.length === 2 && value.every(isPositiveInteger)) {
-      return [value[0], value[1]]
+      if (Math.max(...value) <= MAX_RESOLUTION) return [value[0], value[1]]
+      this.error(`"resolution" can be at most ${MAX_RESOLUTION} pixels per side`)
     } else {
       this.error('"resolution" must be [width, height] in whole pixels, e.g. [128, 64]')
     }
     return [1, 1]
+  }
+
+  pixels([width, height]: [number, number]): Uint8Array | null {
+    const { pixels } = this.call
+    return pixels instanceof Uint8Array && pixels.length === width * height ? pixels : null
   }
 
   displayColors(fallback: string): DisplayColors {

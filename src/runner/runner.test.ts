@@ -11,6 +11,7 @@ add(1); add(2);`
 
   expect(run(code)).toEqual({
     type: 'done',
+    missingIcons: [],
     calls: [
       { method: 'enclosure', props: { width: 9 }, position: { line: 1, column: 7 } },
       { method: 'button', props: { x: 1, y: '1mm' }, position: { line: 3, column: 9 } },
@@ -19,9 +20,9 @@ add(1); add(2);`
   })
 })
 
-test('accepts drawing and events without running them', () => {
+test('accepts events without running them', () => {
   const code = `
-    const d = scene.display({}); d.draw(() => { throw 1 });
+    const d = scene.display({}); d.draw(() => {});
     const b = scene.button({}); b.onPress(() => {}); b.onRelease(() => {});
     const e = scene.encoder({}); e.onPress(() => {}); e.onTurn(() => {});
     scene.every(100, () => {}); scene.after(100, () => {});`
@@ -68,9 +69,11 @@ test('accepts valid syntax', () => {
   expect(checkSyntax('const a = 1; scene.button({ x: a })')).toBeNull()
 })
 
-test.each([null, 'done', { type: 'done', calls: [null] }, { type: 'error', message: {} }])(
-  'refuses the forged result %j',
-  (data) => {
-    expect(readRunResult(data)).toMatchObject({ type: 'error' })
-  },
-)
+test.each([
+  null,
+  'done',
+  { type: 'done', calls: [null], missingIcons: [] },
+  { type: 'error', message: {} },
+])('refuses the forged result %j', (data) => {
+  expect(readRunResult(data)).toMatchObject({ type: 'error' })
+})

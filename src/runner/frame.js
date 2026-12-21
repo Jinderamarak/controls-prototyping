@@ -7,7 +7,7 @@
 
   addEventListener('message', (event) => {
     if (event.source !== parent) return
-    const { id, code } = event.data
+    const { id, run } = event.data
     stop()
 
     const worker = new Worker(workerUrl)
@@ -29,7 +29,7 @@
       finish({ type: 'error', message: event.message || 'The code could not be run' })
     }
     worker.onmessageerror = () => finish({ type: 'error', message: 'The code could not be run' })
-    worker.postMessage(code)
+    worker.postMessage(run)
   })
 
   parent.postMessage({ ready: true }, '*')

@@ -1,6 +1,6 @@
 import frameSource from './frame.js?raw'
 import { readRunResult, type RunResult } from './result.ts'
-import workerSource from './worker.js?raw'
+import { WORKER_SOURCE } from './workerSource.ts'
 
 /**
  * No network at all: the policy also applies to the worker, because a blob worker inherits it.
@@ -13,12 +13,20 @@ const inlineString = (text: string) => JSON.stringify(text).replaceAll('<', '\\u
 
 const FRAME_HTML = `<!doctype html>
 <meta http-equiv="Content-Security-Policy" content="${POLICY}">
-<script>const WORKER_SOURCE = ${inlineString(workerSource)}</script>
+<script>const WORKER_SOURCE = ${inlineString(WORKER_SOURCE)}</script>
 <script>${frameSource}</script>`
+
+/** Bitmaps by `name@size`, one byte per pixel. */
+export type IconBitmaps = ReadonlyMap<string, Uint8Array>
+
+interface Run {
+  code: string
+  icons: IconBitmaps
+}
 
 export interface Sandbox {
   /** Runs a project file. A newer run replaces the older one, whose promise then never settles. */
-  run(code: string): Promise<RunResult>
+  run(run: Run): Promise<RunResult>
   dispose(): void
 }
 
@@ -30,12 +38,12 @@ export function createSandbox(): Sandbox {
 
   let ready = false
   let lastId = 0
-  let current: { id: number; code: string; resolve: (result: RunResult) => void } | undefined
+  let current: { id: number; run: Run; resolve: (result: RunResult) => void } | undefined
 
   const send = () => {
     if (ready && current) {
       // A sandboxed frame has an opaque origin, which cannot be named as the target.
-      frame.contentWindow?.postMessage({ id: current.id, code: current.code }, '*')
+      frame.contentWindow?.postMessage({ id: current.id, run: current.run }, '*')
     }
   }
 
@@ -54,9 +62,9 @@ export function createSandbox(): Sandbox {
   document.body.append(frame)
 
   return {
-    run: (code) =>
+    run: (run) =>
       new Promise((resolve) => {
-        current = { id: ++lastId, code, resolve }
+        current = { id: ++lastId, run, resolve }
         send()
       }),
     dispose() {
