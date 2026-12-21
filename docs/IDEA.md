@@ -114,7 +114,7 @@ This is the riskiest part, so it gets a prototype early.
 3. **Display:** pixel grid, colour presets, text, shapes and icons
 4. **Editor comfort:** side panel, add/resize/delete, snapping, align, zoom, code completion, autosave, export/import. *MVP complete*
 5. **Interactions:** Try mode, in which buttons can be clicked and encoders turned with the scroll wheel or by dragging; events, timers, state
-6. **3D preview:** view-only, generated from the same scene, with an optional depth of the enclosure and controls
+6. **3D preview:** parts can be selected but not dragged, generated from the same scene, with an optional depth of the enclosure and controls
 7. **Agent bridge:** an agent writes the scene file and the user moves parts in the page, which writes back to the same file
 8. **Texts and notes:** text printed on the enclosure, and notes that only show while editing, for example to keep an area free
 

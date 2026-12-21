@@ -17,6 +17,7 @@ import {
 } from 'three'
 import { boxOf } from '../scene/geometry.ts'
 import type { Button, Display, Encoder, PrintedText, Scene } from '../scene/types.ts'
+import type { Item } from '../view/item.ts'
 
 /** How far a display stands out, so that it is not in the same plane as the enclosure. */
 const DISPLAY_DEPTH = 0.5
@@ -45,16 +46,18 @@ interface Block {
 
 /**
  * The scene as solid objects in millimetres. The front of the enclosure is at z = 0 and its top-left
- * corner at the origin; y goes up here, so all y coordinates are negative.
+ * corner at the origin; y goes up here, so all y coordinates are negative. Each child is one item,
+ * which `itemOf` tells.
  */
 export function buildModel({ enclosure, parts }: Scene, toHex: ToHex, drawText: DrawText): Group {
   const model = new Group()
 
   const body = makeBlock({ ...enclosure, color: toHex(enclosure.color) })
   body.position.set(enclosure.width / 2, -enclosure.height / 2, -enclosure.depth)
+  body.userData.item = 'enclosure' satisfies Item
   model.add(body)
 
-  for (const part of parts) {
+  for (const [index, part] of parts.entries()) {
     if (part.kind === 'note') continue
     const object =
       part.kind === 'display'
@@ -64,9 +67,18 @@ export function buildModel({ enclosure, parts }: Scene, toHex: ToHex, drawText: 
           : makeControl(part, toHex)
     const { left, top, width, height } = boxOf(part)
     object.position.set(left + width / 2, -(top + height / 2), 0)
+    object.userData.item = index satisfies Item
     model.add(object)
   }
   return model
+}
+
+/** The item that an object in the model belongs to. */
+export function itemOf(object: Object3D | null): Item | null {
+  for (let current = object; current; current = current.parent) {
+    if (current.userData.item !== undefined) return current.userData.item as Item
+  }
+  return null
 }
 
 /** Frees the memory of the graphics card, which is not collected on its own. */

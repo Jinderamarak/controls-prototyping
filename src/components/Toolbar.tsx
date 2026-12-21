@@ -19,7 +19,7 @@ const MODES = [
   { value: '3d', label: '3D' },
 ] as const
 
-/** What the view is for: changing the panel, working its controls, or looking at it. */
+/** What the view is for: changing the panel, working its controls, or seeing it in 3D. */
 export type Mode = (typeof MODES)[number]['value']
 
 interface ToolbarProps {

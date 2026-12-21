@@ -1,8 +1,13 @@
 import {
+  Box3,
+  Box3Helper,
   DirectionalLight,
   HemisphereLight,
+  LineBasicMaterial,
   PerspectiveCamera,
+  Raycaster,
   Scene as World,
+  Vector2,
   Vector3,
   WebGLRenderer,
   type Group,
@@ -10,25 +15,34 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { toHexColor } from '../scene/isCssColor.ts'
 import type { Scene } from '../scene/types.ts'
-import { buildModel, disposeModel } from './buildModel.ts'
+import type { Item } from '../view/item.ts'
+import { CLICK_THRESHOLD } from '../view/viewport.ts'
+import { buildModel, disposeModel, itemOf } from './buildModel.ts'
 import { drawText } from './drawText.ts'
 
 /** From where the panel is seen at first: from the front, a bit from the right and from above. */
 const DIRECTION = new Vector3(0.45, 0.5, 1).normalize()
 const FIELD_OF_VIEW = 30
 const MARGIN = 1.05
+/** The same as in the front view. */
+const SELECTION_COLOR = '#4c9ffe'
 
 export interface Stage {
   show(scene: Scene): void
+  /** Outlines an item, also in the scenes shown later. */
+  select(item: Item | null): void
   resetView(): void
   dispose(): void
 }
 
 /**
- * Draws a scene in 3D on the canvas, which the pointer can turn, move and zoom. Throws when the
- * browser has no WebGL.
+ * Draws a scene in 3D on the canvas, which the pointer can turn, move and zoom. A click calls
+ * `onSelect` with the item under it. Throws when the browser has no WebGL.
  */
-export function createStage(canvas: HTMLCanvasElement): Stage {
+export function createStage(
+  canvas: HTMLCanvasElement,
+  onSelect: (item: Item | null) => void,
+): Stage {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.shadowMap.enabled = true
 
@@ -47,6 +61,11 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   let radius = 1
   /** Until then the view follows the size of the enclosure. */
   let isMoved = false
+  let isControlled = false
+  let selected: Item | null = null
+  let outline: Box3Helper | null = null
+  /** The press that is a click unless the pointer moves. */
+  let press: { pointerId: number; x: number; y: number } | null = null
   let frame = 0
 
   // Only when something changed; an idle preview costs nothing.
@@ -78,8 +97,71 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     draw()
   }
 
-  controls.addEventListener('start', () => (isMoved = true))
-  controls.addEventListener('change', draw)
+  const drawOutline = () => {
+    if (outline) {
+      world.remove(outline)
+      outline.dispose()
+      outline = null
+    }
+    const object = model?.children.find((child) => selected !== null && itemOf(child) === selected)
+    if (object) {
+      outline = new Box3Helper(new Box3().setFromObject(object), SELECTION_COLOR)
+      // Visible from every side, also through the enclosure.
+      const material = outline.material as LineBasicMaterial
+      material.depthTest = false
+      material.transparent = true
+      outline.renderOrder = 1
+      world.add(outline)
+    }
+    draw()
+  }
+
+  const itemAt = ({ clientX, clientY }: PointerEvent): Item | null => {
+    if (!model) return null
+    const { left, top, width, height } = canvas.getBoundingClientRect()
+    const x = ((clientX - left) / width) * 2 - 1
+    const y = 1 - ((clientY - top) / height) * 2
+    // There may have been no frame since the last change.
+    camera.updateMatrixWorld()
+    model.updateMatrixWorld()
+    const raycaster = new Raycaster()
+    raycaster.setFromCamera(new Vector2(x, y), camera)
+    const [nearest] = raycaster.intersectObject(model)
+    return nearest ? itemOf(nearest.object) : null
+  }
+
+  const onPointerDown = (event: PointerEvent) => {
+    // A field takes over its text when it is left, which is too late once another part is selected.
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    const { pointerId, clientX: x, clientY: y } = event
+    // A second finger zooms.
+    press = event.isPrimary && event.button === 0 ? { pointerId, x, y } : null
+  }
+  const onPointerMove = (event: PointerEvent) => {
+    if (press?.pointerId !== event.pointerId) return
+    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) >= CLICK_THRESHOLD) {
+      press = null
+    }
+  }
+  const onPointerUp = (event: PointerEvent) => {
+    if (press?.pointerId !== event.pointerId) return
+    press = null
+    onSelect(itemAt(event))
+  }
+  const onPointerCancel = () => (press = null)
+
+  canvas.addEventListener('pointerdown', onPointerDown)
+  canvas.addEventListener('pointermove', onPointerMove)
+  canvas.addEventListener('pointerup', onPointerUp)
+  canvas.addEventListener('pointercancel', onPointerCancel)
+
+  // A click starts and ends the controls too, without moving anything.
+  controls.addEventListener('start', () => (isControlled = true))
+  controls.addEventListener('end', () => (isControlled = false))
+  controls.addEventListener('change', () => {
+    if (isControlled) isMoved = true
+    draw()
+  })
   canvas.addEventListener('webglcontextrestored', draw)
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
@@ -92,6 +174,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       }
       model = buildModel(scene, toHexColor, drawText)
       world.add(model)
+      drawOutline()
 
       const { width, height, depth } = scene.enclosure
       centre = new Vector3(width / 2, -height / 2, -depth / 2)
@@ -116,6 +199,11 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       draw()
     },
 
+    select(item) {
+      selected = item
+      drawOutline()
+    },
+
     resetView() {
       isMoved = false
       fit()
@@ -125,8 +213,13 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       cancelAnimationFrame(frame)
       observer.disconnect()
       canvas.removeEventListener('webglcontextrestored', draw)
+      canvas.removeEventListener('pointerdown', onPointerDown)
+      canvas.removeEventListener('pointermove', onPointerMove)
+      canvas.removeEventListener('pointerup', onPointerUp)
+      canvas.removeEventListener('pointercancel', onPointerCancel)
       controls.dispose()
       if (model) disposeModel(model)
+      outline?.dispose()
       light.shadow.dispose()
       renderer.dispose()
       // Browsers allow only a few contexts and free them late.

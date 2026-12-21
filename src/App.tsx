@@ -46,11 +46,10 @@ export function App() {
   const { picture, problems, checkedCode, sendEvent } = useScene(source, isTrying ? attempt : null)
   const isCurrent = picture?.code === source.code
   const hasErrors = problems.some(({ severity }) => severity === 'error')
-  // The selected part may have been removed in the code.
-  const selected =
-    selection === 'enclosure' || (selection !== null && picture?.scene.parts[selection])
-      ? selection
-      : null
+  const selectedPart = typeof selection === 'number' ? picture?.scene.parts[selection] : undefined
+  // The selected part may have been removed in the code, and the 3D view has no notes.
+  const isShown = selectedPart && !(mode === '3d' && selectedPart.kind === 'note')
+  const selected = selection === 'enclosure' || isShown ? selection : null
   // The panel is always there, because the view would move under the pointer if it came and went.
   const shown = selected ?? 'enclosure'
 
@@ -193,7 +192,7 @@ export function App() {
             <div className="view">
               {mode === '3d' ? (
                 <Suspense fallback={<p className="stage message">Loading the 3D view…</p>}>
-                  <Preview3D scene={picture.scene} />
+                  <Preview3D scene={picture.scene} selected={selected} onSelect={select} />
                 </Suspense>
               ) : (
                 <PanelView

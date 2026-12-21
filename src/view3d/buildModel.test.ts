@@ -10,7 +10,7 @@ import { expect, test } from 'vitest'
 import { buildScene } from '../scene/buildScene.ts'
 import { measureText } from '../scene/measureText.testing.ts'
 import type { SceneCall } from '../scene/types.ts'
-import { buildModel, disposeModel } from './buildModel.ts'
+import { buildModel, disposeModel, itemOf } from './buildModel.ts'
 
 function build(...calls: SceneCall[]) {
   const enclosure = { method: 'enclosure', props: { width: 90, height: 50, depth: 25, radius: 4 } }
@@ -83,6 +83,21 @@ test('prints a text just above the front and leaves notes out', () => {
   expect(model.children).toHaveLength(2)
   // 12 x 3 mm, and a margin of half the font size, 3 mm, on each side.
   expect(bounds(model.children[1])).toEqual([11, -14.5, 0.05, 29, -5.5, 0.05])
+})
+
+test('knows which item each object belongs to', () => {
+  const [body, encoder, display] = build(
+    { method: 'note', props: { x: 20, y: 10, shape: 'round', size: 8 } },
+    { method: 'encoder', props: { x: 20, y: 10, size: 8 } },
+    { method: 'display', props: { x: 40, y: 10, preset: 'oled-0.96' } },
+  ).children
+
+  expect(itemOf(body)).toBe('enclosure')
+  // The note is counted, although it is not in the model.
+  expect(itemOf(encoder)).toBe(1)
+  expect(itemOf(encoder.children[0])).toBe(1)
+  expect(itemOf(display.children[0])).toBe(2)
+  expect(itemOf(body.parent)).toBe(null)
 })
 
 test('frees everything it made', () => {

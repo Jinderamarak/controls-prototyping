@@ -6,10 +6,15 @@ import {
   type PointerEvent,
   type RefObject,
 } from 'react'
-import { fitView, panView, zoomView, type Size, type View } from '../view/viewport.ts'
+import {
+  CLICK_THRESHOLD,
+  fitView,
+  panView,
+  zoomView,
+  type Size,
+  type View,
+} from '../view/viewport.ts'
 
-/** Movement in screen pixels below which a press is a click. */
-const THRESHOLD = 3
 const BUTTON_ZOOM = 1.25
 
 /** The vertical distance in pixels; some mice report lines instead. */
@@ -91,7 +96,7 @@ export function useViewport(
       if (current?.pointerId !== event.pointerId) return
       const x = event.clientX - current.x
       const y = event.clientY - current.y
-      if (!current.moved && Math.hypot(x, y) < THRESHOLD) return
+      if (!current.moved && Math.hypot(x, y) < CLICK_THRESHOLD) return
       pan.current = { ...current, x: event.clientX, y: event.clientY, moved: true }
       change((last) => panView(last, x, y))
     },

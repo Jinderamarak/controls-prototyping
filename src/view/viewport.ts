@@ -12,6 +12,9 @@ export interface Size {
   height: number
 }
 
+/** Movement in screen pixels below which a press is a click. */
+export const CLICK_THRESHOLD = 3
+
 /** Space around the enclosure, which also keeps it clear of the rulers. */
 const PADDING = 40
 const MIN_SCALE = 0.2
