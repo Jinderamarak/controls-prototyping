@@ -1,13 +1,25 @@
-import { Box3, Mesh, MeshBasicMaterial, type DataTexture, type Object3D } from 'three'
+import {
+  Box3,
+  DataTexture,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  type Object3D,
+} from 'three'
 import { expect, test } from 'vitest'
 import { buildScene } from '../scene/buildScene.ts'
+import { measureText } from '../scene/measureText.testing.ts'
 import type { SceneCall } from '../scene/types.ts'
 import { buildModel, disposeModel } from './buildModel.ts'
 
 function build(...calls: SceneCall[]) {
   const enclosure = { method: 'enclosure', props: { width: 90, height: 50, depth: 25, radius: 4 } }
-  const { scene } = buildScene([enclosure, ...calls], () => true)
-  return buildModel(scene!, (color) => color)
+  const { scene } = buildScene([enclosure, ...calls], () => true, measureText)
+  return buildModel(
+    scene!,
+    (color) => color,
+    () => new DataTexture(),
+  )
 }
 
 function bounds(object: Object3D) {
@@ -63,16 +75,32 @@ test('shows the pixels of a display, the first row at the top', () => {
   expect(pixel(0)).toEqual([0, 0, 64, 255])
 })
 
+test('prints a text just above the front and leaves notes out', () => {
+  const model = build(
+    { method: 'note', props: { x: 20, y: 10, shape: 'round', size: 8 } },
+    { method: 'text', props: { x: 20, y: 10, text: 'Menu', height: 3, color: '#00ff00' } },
+  )
+  expect(model.children).toHaveLength(2)
+  // 12 x 3 mm, and a margin of half the font size, 3 mm, on each side.
+  expect(bounds(model.children[1])).toEqual([11, -14.5, 0.05, 29, -5.5, 0.05])
+})
+
 test('frees everything it made', () => {
   const model = build(
     { method: 'encoder', props: { x: 20, y: 10, size: 8 } },
     { method: 'display', props: { x: 40, y: 10, preset: 'oled-0.96' } },
+    { method: 'text', props: { x: 20, y: 40, text: 'Menu', height: 3 } },
   )
   let count = 0
   let disposed = 0
   model.traverse((object) => {
     const { geometry, material } = object as Mesh
-    const map = material instanceof MeshBasicMaterial ? material.map : null
+    const map =
+      material instanceof MeshBasicMaterial
+        ? material.map
+        : material instanceof MeshStandardMaterial
+          ? material.alphaMap
+          : null
     for (const resource of [geometry, material, map]) {
       if (!resource || Array.isArray(resource)) continue
       count++
@@ -80,6 +108,6 @@ test('frees everything it made', () => {
     }
   })
   disposeModel(model)
-  expect(count).toBe(13)
+  expect(count).toBe(16)
   expect(disposed).toBe(count)
 })

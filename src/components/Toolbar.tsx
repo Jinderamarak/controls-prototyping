@@ -1,6 +1,7 @@
 import { UNIT_NAMES, type Unit } from '../scene/units.ts'
 import type { Settings } from '../storage.ts'
 import type { PartKind } from '../view/newPart.ts'
+import { AddMenu } from './AddMenu.tsx'
 
 const GRIDS = [
   { value: 0, label: 'Off' },
@@ -11,8 +12,6 @@ const GRIDS = [
   { value: 1.27, label: '0.05 in' },
   { value: 2.54, label: '0.1 in' },
 ]
-
-const KINDS: PartKind[] = ['button', 'encoder', 'display']
 
 const MODES = [
   { value: 'edit', label: 'Edit' },
@@ -64,11 +63,7 @@ export function Toolbar(props: ToolbarProps) {
   return (
     <div className="toolbar">
       {modes}
-      {KINDS.map((kind) => (
-        <button key={kind} type="button" disabled={!canAdd} onClick={() => onAdd(kind)}>
-          Add {kind}
-        </button>
-      ))}
+      <AddMenu disabled={!canAdd} onAdd={onAdd} />
       <span className="spacer" />
       <label title="Hold Alt while dragging to place freely">
         Grid

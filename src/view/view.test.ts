@@ -2,8 +2,10 @@ import { expect, test } from 'vitest'
 import type { Picture } from '../runner/evaluate.ts'
 import { runWorker } from '../runner/runWorker.testing.ts'
 import { buildScene } from '../scene/buildScene.ts'
+import { measureText } from '../scene/measureText.testing.ts'
 import { linkCalls } from '../source/linkCalls.ts'
 import { canMove, centrePart, getHandles, getLink, movePart, resizeItem } from './item.ts'
+import { newPartProperties, type PartKind } from './newPart.ts'
 import { snapMove } from './snap.ts'
 import { fitView, panView, rulerMarks, zoomView } from './viewport.ts'
 
@@ -13,7 +15,7 @@ function draw(parts: string): Picture {
   const code = `scene.enclosure({ width: 100, height: 50 });\n${parts}`
   const result = runWorker(code)
   if (result.type === 'error') throw new Error(result.message)
-  const { scene, problems } = buildScene(result.calls, () => true)
+  const { scene, problems } = buildScene(result.calls, () => true, measureText)
   if (!scene) throw new Error(problems[0].message)
   return { scene, links: linkCalls(code, result.calls), code }
 }
@@ -136,3 +138,30 @@ test('labels the ruler at round values', () => {
     -1, -0.8, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6, 0.8, 1,
   ])
 })
+
+test('resizes a text by its height, around its middle', () => {
+  const picture = draw('scene.text({ x: 50, y: 20, text: "Menu", height: "3mm" })')
+  expect(getHandles(picture, 0)).toEqual(['bottom'])
+  expect(resizeItem(picture, 0, 'bottom', { x: 9, y: 1.5 }, 'mm', 0)).toMatchObject({
+    target: { x: 50, y: 20, height: 6, width: 24, fontSize: 12 },
+    changes: { height: '"6mm"' },
+  })
+})
+
+test('gives handles to a note only when it has a size', () => {
+  const picture = draw(
+    'scene.note({ x: 1, y: 1 });\nscene.note({ x: 1, y: 1, shape: "rect", width: 9, height: 9 })',
+  )
+  expect(getHandles(picture, 0)).toEqual([])
+  expect(getHandles(picture, 1)).toEqual(['right', 'bottom', 'corner'])
+  expect(movePart(picture, 0, { x: 2, y: 3 }, 'mm', FREE)?.changes).toEqual({ x: '3', y: '4' })
+})
+
+test.each<PartKind>(['display', 'button', 'encoder', 'text', 'note'])(
+  'makes a valid new %s',
+  (kind) => {
+    const { scene } = draw('')
+    const properties = newPartProperties(scene, kind, 'mm', 1)
+    expect(draw(`scene.${kind}({ ${properties} })`).scene.parts).toMatchObject([{ kind }])
+  },
+)

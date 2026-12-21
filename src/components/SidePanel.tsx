@@ -1,16 +1,25 @@
 import type { Picture } from '../runner/evaluate.ts'
 import { COLOR_PRESETS, PANEL_PRESETS } from '../scene/presets.ts'
-import type { Button, Display, Enclosure, Encoder } from '../scene/types.ts'
+import type { Button, Display, Enclosure, Encoder, Note, PrintedText } from '../scene/types.ts'
 import { UNITS, type Unit } from '../scene/units.ts'
 import type { PropertyChanges } from '../source/edits.ts'
 import { findProperty, type CallLink, type PropertyState } from '../source/linkCalls.ts'
-import { writeAmount } from '../source/writeLength.ts'
+import { writeAmount, writeLength } from '../source/writeLength.ts'
 import { centrePart, getLink, getTarget, lockReason, type Item } from '../view/item.ts'
-import { ColorField, DraftInput, Field, LengthField, SelectField } from './fields.tsx'
+import {
+  ColorField,
+  DraftInput,
+  DraftTextArea,
+  Field,
+  LengthField,
+  SelectField,
+} from './fields.tsx'
 import { parseNumber } from './parseNumber.ts'
 
 const CUSTOM = 'custom'
 const NONE = 'none'
+/** Size that a point gets when it becomes a circle or a rectangle, in millimetres. */
+const POINT_TO_SHAPE = 10
 
 interface SidePanelProps {
   picture: Picture
@@ -51,11 +60,12 @@ export function SidePanel(props: SidePanelProps) {
         <>
           <Length editor={editor} label="X" name="x" effective={target.x} />
           <Length editor={editor} label="Y" name="y" effective={target.y} />
-          {target.kind === 'display' ? (
-            <DisplayFields editor={editor} display={target} />
-          ) : (
+          {target.kind === 'display' && <DisplayFields editor={editor} display={target} />}
+          {(target.kind === 'button' || target.kind === 'encoder') && (
             <ControlFields editor={editor} control={target} />
           )}
+          {target.kind === 'text' && <TextFields editor={editor} text={target} />}
+          {target.kind === 'note' && <NoteFields editor={editor} note={target} />}
         </>
       ) : (
         <EnclosureFields editor={editor} enclosure={target} />
@@ -175,65 +185,9 @@ function EnclosureFields({ editor, enclosure }: { editor: Editor; enclosure: Enc
 function ControlFields({ editor, control }: { editor: Editor; control: Button | Encoder }) {
   const { shape, depth, color } = control
 
-  const changeShape = (type: string) => {
-    if (type === shape.type) return
-    if (shape.type === 'round') {
-      const size = textOf(editor.find('size')) ?? null
-      editor.onChange({ shape: '"rect"', size: null, width: size, height: size })
-    } else {
-      const size = textOf(editor.find('width')) ?? null
-      const shapeText = { shape: '"round"', size }
-      editor.onChange({ ...shapeText, width: null, height: null, radius: null })
-    }
-  }
-
   return (
     <>
-      <SelectField
-        label="Shape"
-        value={shape.type}
-        options={[
-          { value: 'round', label: 'Round' },
-          { value: 'rect', label: 'Rectangle' },
-        ]}
-        isLocked={isLocked(editor, 'shape', 'size', 'width', 'height', 'radius')}
-        disabled={editor.disabled}
-        onChange={changeShape}
-      />
-      {shape.type === 'round' ? (
-        <Length
-          editor={editor}
-          label="Diameter"
-          name="size"
-          effective={shape.size}
-          min="positive"
-        />
-      ) : (
-        <>
-          <Length
-            editor={editor}
-            label="Width"
-            name="width"
-            effective={shape.width}
-            min="positive"
-          />
-          <Length
-            editor={editor}
-            label="Height"
-            name="height"
-            effective={shape.height}
-            min="positive"
-          />
-          <Length
-            editor={editor}
-            label="Corner radius"
-            name="radius"
-            effective={shape.radius}
-            min="zero"
-            isOptional
-          />
-        </>
-      )}
+      <ShapeFields editor={editor} shape={shape} />
       <Length
         editor={editor}
         label="Depth (3D)"
@@ -261,6 +215,151 @@ function ControlFields({ editor, control }: { editor: Editor; control: Button | 
           )}
         </Field>
       )}
+    </>
+  )
+}
+
+interface ShapeFieldsProps {
+  editor: Editor
+  shape: Note['shape']
+  canBePoint?: boolean
+}
+
+function ShapeFields({ editor, shape, canBePoint }: ShapeFieldsProps) {
+  const changeShape = (type: string) => {
+    if (type === shape.type) return
+    const side =
+      shape.type === 'point'
+        ? writeLength(POINT_TO_SHAPE, undefined, editor.unit).text
+        : (textOf(editor.find(shape.type === 'round' ? 'size' : 'width')) ?? null)
+    const changes = { shape: JSON.stringify(type), size: null, width: null, height: null }
+    editor.onChange({
+      ...changes,
+      radius: null,
+      ...(type === 'round' && { size: side }),
+      ...(type === 'rect' && { width: side, height: side }),
+    })
+  }
+
+  return (
+    <>
+      <SelectField
+        label="Shape"
+        value={shape.type}
+        options={[
+          ...(canBePoint ? [{ value: 'point', label: 'Point' }] : []),
+          { value: 'round', label: 'Round' },
+          { value: 'rect', label: 'Rectangle' },
+        ]}
+        isLocked={isLocked(editor, 'shape', 'size', 'width', 'height', 'radius')}
+        disabled={editor.disabled}
+        onChange={changeShape}
+      />
+      {shape.type === 'round' && (
+        <Length
+          editor={editor}
+          label="Diameter"
+          name="size"
+          effective={shape.size}
+          min="positive"
+        />
+      )}
+      {shape.type === 'rect' && (
+        <>
+          <Length
+            editor={editor}
+            label="Width"
+            name="width"
+            effective={shape.width}
+            min="positive"
+          />
+          <Length
+            editor={editor}
+            label="Height"
+            name="height"
+            effective={shape.height}
+            min="positive"
+          />
+          <Length
+            editor={editor}
+            label="Corner radius"
+            name="radius"
+            effective={shape.radius}
+            min="zero"
+            isOptional
+          />
+        </>
+      )}
+    </>
+  )
+}
+
+function TextFields({ editor, text }: { editor: Editor; text: PrintedText }) {
+  return (
+    <>
+      <Field label="Text" isLocked={isLocked(editor, 'text')}>
+        {(id) => (
+          <DraftInput
+            id={id}
+            value={text.text}
+            disabled={editor.disabled || isLocked(editor, 'text')}
+            onCommit={(value) => {
+              if (value) editor.onChange({ text: JSON.stringify(value) })
+            }}
+          />
+        )}
+      </Field>
+      <Length
+        editor={editor}
+        label="Height of capitals"
+        name="height"
+        effective={text.height}
+        min="positive"
+      />
+      <SelectField
+        label="X is its"
+        value={text.align}
+        options={[
+          { value: 'left', label: 'Left end' },
+          { value: 'center', label: 'Centre' },
+          { value: 'right', label: 'Right end' },
+        ]}
+        isLocked={isLocked(editor, 'align')}
+        disabled={editor.disabled}
+        onChange={(align) => editor.onChange({ align: JSON.stringify(align) })}
+      />
+      <SelectField
+        label="Font"
+        value={text.font}
+        options={[
+          { value: 'sans', label: 'Sans' },
+          { value: 'serif', label: 'Serif' },
+          { value: 'mono', label: 'Monospace' },
+        ]}
+        isLocked={isLocked(editor, 'font')}
+        disabled={editor.disabled}
+        onChange={(font) => editor.onChange({ font: JSON.stringify(font) })}
+      />
+      <Color editor={editor} effective={text.color} />
+    </>
+  )
+}
+
+function NoteFields({ editor, note }: { editor: Editor; note: Note }) {
+  return (
+    <>
+      <Field label="Text" isLocked={isLocked(editor, 'text')}>
+        {(id) => (
+          <DraftTextArea
+            id={id}
+            value={note.text}
+            disabled={editor.disabled || isLocked(editor, 'text')}
+            onCommit={(value) => editor.onChange({ text: value ? JSON.stringify(value) : null })}
+          />
+        )}
+      </Field>
+      <ShapeFields editor={editor} shape={note.shape} canBePoint />
+      <Color editor={editor} effective={note.color} />
     </>
   )
 }

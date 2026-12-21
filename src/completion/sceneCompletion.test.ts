@@ -18,6 +18,7 @@ async function at(code: string, explicit = false) {
 
 test.each([
   ['scene.|', ['enclosure', 'display', 'button', 'encoder', 'every', 'after']],
+  ['scene.|', ['text', 'note']],
   ['scene.bu|', ['button']],
   ['const a = scene.display({});\na.|', ['draw']],
   ['const a = scene.encoder({});\na.on|', ['onPress', 'onRelease', 'onTurn']],
@@ -29,6 +30,8 @@ test.each([
   ['a.draw((d) => d.text(0, 0, "a", { f| }))', ['font', 'align', 'color']],
   ['scene.display({ preset: "|" })', ['oled-0.96', 'eink-2.9']],
   ['scene.display({ colors: "oled|" })', ['oled-blue']],
+  ['scene.text({ font: "|" })', ['sans', 'serif', 'mono']],
+  ['scene.note({ shape: "|" })', ['point', 'round', 'rect']],
   ['a.draw((d) => d.text(0, 0, "a", { font: "|" }))', ['small', 'medium', 'large']],
   ['a.draw((d) => d.icon(0, 0, "mdi:the|"))', ['mdi:thermometer']],
 ])('completes %j', async (code, expected) => {

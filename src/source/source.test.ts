@@ -196,3 +196,13 @@ test.each([
 ])('does not delete the part from %j', (code, reason) => {
   expect(remove(code)).toBe(reason)
 })
+
+test('adds a text without a variable, and deletes it again', () => {
+  const code = 'scene.enclosure({});\n'
+  const { edit, callFrom } = addCall(code, link(code), 'text', 'x: 1')
+  const result = apply(code, [edit])
+  expect(result).toBe('scene.enclosure({});\nscene.text({ x: 1 });\n')
+  expect(link(result)[1]).toMatchObject({ from: callFrom })
+  const deleted = deleteCall(result, callFrom)
+  expect('edits' in deleted && apply(result, deleted.edits)).toBe(code)
+})

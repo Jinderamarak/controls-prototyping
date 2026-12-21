@@ -110,7 +110,7 @@ export function useTrial(picture: Picture, trial: Trial | null) {
       if (!element) return false
       const index = Number(element.dataset.index)
       const { kind } = scene.parts[index]
-      if (kind === 'display') return false
+      if (kind !== 'button' && kind !== 'encoder') return false
       if ([...contacts.current.values()].some((other) => other.index === index)) return true
 
       const { left, top, width, height } = element.getBoundingClientRect()

@@ -13,9 +13,10 @@ import {
   SRGBColorSpace,
   type Material,
   type Object3D,
+  type Texture,
 } from 'three'
 import { boxOf } from '../scene/geometry.ts'
-import type { Button, Display, Encoder, Scene } from '../scene/types.ts'
+import type { Button, Display, Encoder, PrintedText, Scene } from '../scene/types.ts'
 
 /** How far a display stands out, so that it is not in the same plane as the enclosure. */
 const DISPLAY_DEPTH = 0.5
@@ -27,6 +28,12 @@ const MAX_BEVEL = 0.6
 
 /** Turns any CSS colour into `#rrggbb`. */
 type ToHex = (color: string) => string
+
+/** Gives a picture of the text, white on black, with `textMargin` around its capitals. */
+type DrawText = (text: PrintedText) => Texture
+
+/** Room for accents and for what hangs below the line. */
+export const textMargin = ({ fontSize }: PrintedText) => fontSize / 2
 
 interface Block {
   width: number
@@ -40,7 +47,7 @@ interface Block {
  * The scene as solid objects in millimetres. The front of the enclosure is at z = 0 and its top-left
  * corner at the origin; y goes up here, so all y coordinates are negative.
  */
-export function buildModel({ enclosure, parts }: Scene, toHex: ToHex): Group {
+export function buildModel({ enclosure, parts }: Scene, toHex: ToHex, drawText: DrawText): Group {
   const model = new Group()
 
   const body = makeBlock({ ...enclosure, color: toHex(enclosure.color) })
@@ -48,7 +55,13 @@ export function buildModel({ enclosure, parts }: Scene, toHex: ToHex): Group {
   model.add(body)
 
   for (const part of parts) {
-    const object = part.kind === 'display' ? makeDisplay(part, toHex) : makeControl(part, toHex)
+    if (part.kind === 'note') continue
+    const object =
+      part.kind === 'display'
+        ? makeDisplay(part, toHex)
+        : part.kind === 'text'
+          ? makeText(part, toHex, drawText)
+          : makeControl(part, toHex)
     const { left, top, width, height } = boxOf(part)
     object.position.set(left + width / 2, -(top + height / 2), 0)
     model.add(object)
@@ -63,6 +76,7 @@ export function disposeModel(model: Object3D) {
     const { geometry, material } = object as Mesh<BufferGeometry, Material>
     geometry.dispose()
     if (material instanceof MeshBasicMaterial) material.map?.dispose()
+    if (material instanceof MeshStandardMaterial) material.alphaMap?.dispose()
     material.dispose()
   })
 }
@@ -92,6 +106,23 @@ function makeControl(control: Button | Encoder, toHex: ToHex): Object3D {
     block.add(line)
   }
   return block
+}
+
+function makeText(text: PrintedText, toHex: ToHex, drawText: DrawText): Object3D {
+  const margin = 2 * textMargin(text)
+  const print = new Mesh(
+    new PlaneGeometry(text.width + margin, text.height + margin),
+    new MeshStandardMaterial({
+      color: toHex(text.color),
+      alphaMap: drawText(text),
+      transparent: true,
+      depthWrite: false,
+      roughness: 0.6,
+    }),
+  )
+  print.geometry.translate(0, 0, GAP)
+  print.receiveShadow = true
+  return print
 }
 
 function makeDisplay(display: Display, toHex: ToHex): Object3D {

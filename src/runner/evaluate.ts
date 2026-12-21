@@ -1,6 +1,7 @@
 import type { IconLibrary } from '../icons/iconLibrary.ts'
 import { buildScene } from '../scene/buildScene.ts'
 import { isCssColor } from '../scene/isCssColor.ts'
+import { measureText } from '../scene/textFont.ts'
 import type { Part, Problem, Scene } from '../scene/types.ts'
 import { linkCalls, type CallLink } from '../source/linkCalls.ts'
 import { checkSyntax } from './checkSyntax.ts'
@@ -48,7 +49,7 @@ export async function evaluate(
   }
 
   const { calls, missingIcons, drawError } = result
-  const { scene, problems } = buildScene(calls, isCssColor)
+  const { scene, problems } = buildScene(calls, isCssColor, measureText)
   problems.push(...icons.check(missingIcons))
   if (drawError) problems.push({ severity: 'error', ...drawError })
   if (!scene || problems.some(({ severity }) => severity === 'error')) return failed(problems)

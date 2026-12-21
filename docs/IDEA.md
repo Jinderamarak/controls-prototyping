@@ -70,7 +70,7 @@ The language is described in [SYNTAX.md](SYNTAX.md). In short:
 **Editor**
 - Code editor with completion for the API, and a preview that updates as you type
 - Errors shown at the line; the last good picture stays visible
-- "Add button / encoder / display" inserts a line of code
+- An "Add" menu inserts a line of code for a new part
 - Select, drag, resize and delete in the view; exact values in a side panel. All of it edits the code
 - Snap to grid, align and centre helpers; zoom and pan
 - Unit choice per value in the side panel, plus a default unit for rulers and measurements
@@ -82,7 +82,7 @@ The language is described in [SYNTAX.md](SYNTAX.md). In short:
 ## Not in the MVP
 
 - Interactions, 3D view
-- True-size view (monitor calibration), labels printed on the enclosure
+- True-size view (monitor calibration)
 - Image, share-link and CAD export
 - Greyscale or colour displays, other controls (slider, switch, LED), non-rectangular enclosures
 
@@ -116,6 +116,7 @@ This is the riskiest part, so it gets a prototype early.
 5. **Interactions:** Try mode, in which buttons can be clicked and encoders turned with the scroll wheel or by dragging; events, timers, state
 6. **3D preview:** view-only, generated from the same scene, with an optional depth of the enclosure and controls
 7. **Agent bridge:** an agent writes the scene file and the user moves parts in the page, which writes back to the same file
+8. **Texts and notes:** text printed on the enclosure, and notes that only show while editing, for example to keep an area free
 
 ## Agent bridge
 

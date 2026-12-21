@@ -60,6 +60,37 @@ export function DraftInput(props: DraftInputProps) {
   )
 }
 
+interface DraftTextAreaProps {
+  id: string
+  value: string
+  disabled: boolean
+  onCommit: (text: string) => void
+}
+
+/** Like `DraftInput` for several lines; taken over on Ctrl+Enter or when leaving the field. */
+export function DraftTextArea({ id, value, disabled, onCommit }: DraftTextAreaProps) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => {
+    if (draft !== null && draft !== value) onCommit(draft)
+    setDraft(null)
+  }
+  return (
+    <textarea
+      id={id}
+      rows={3}
+      data-draft={draft !== null}
+      value={draft ?? value}
+      disabled={disabled}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) commit()
+        if (event.key === 'Escape') setDraft(null)
+      }}
+    />
+  )
+}
+
 interface LengthFieldProps {
   label: string
   property: PropertyState

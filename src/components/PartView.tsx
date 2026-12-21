@@ -1,12 +1,88 @@
-import { useMemo } from 'react'
-import type { Button, Display, Encoder, Part } from '../scene/types.ts'
+import { useMemo, type SVGProps } from 'react'
+import type { Button, Display, Encoder, Note, Part, PrintedText } from '../scene/types.ts'
 import { boxOf } from '../scene/geometry.ts'
+import { TEXT_FONTS } from '../scene/textFont.ts'
 import { pixelsToPath } from './pixelsToPath.ts'
 
+/** Browsers round very small font sizes, so the text is drawn large and scaled down. */
+const FONT_SIZE = 100
+/** On the screen, in pixels. */
+const PIN_RADIUS = 5
+const LINE_HEIGHT = 15
+
+interface PartViewProps {
+  part: Exclude<Part, Note>
+  angle?: number
+}
+
 /** Draws one part in millimetres. */
-export function PartView({ part, angle = 0 }: { part: Part; angle?: number }) {
+export function PartView({ part, angle = 0 }: PartViewProps) {
+  if (part.kind === 'text') return <TextView text={part} />
   if (part.kind === 'display') return <DisplayView display={part} />
   return <ControlView control={part} angle={angle} />
+}
+
+function TextView({ text }: { text: PrintedText & Part }) {
+  const { x, y, height, align, font, color, fontSize } = text
+  const { left, top, width } = boxOf(text)
+  const anchor = { left: 'start', center: 'middle', right: 'end' } as const
+  return (
+    <>
+      <text
+        className="printed"
+        transform={`translate(${x} ${y + height / 2}) scale(${fontSize / FONT_SIZE})`}
+        textAnchor={anchor[align]}
+        fontFamily={TEXT_FONTS[font]}
+        fontSize={FONT_SIZE}
+        fill={color}
+      >
+        {text.text}
+      </text>
+      <rect className="grab" x={left} y={top} width={width} height={height} />
+    </>
+  )
+}
+
+/** Where a note can be grabbed; what it looks like is drawn by `NoteView`. */
+export function NoteArea({ note, scale }: { note: Note & Part; scale: number }) {
+  const { x, y, shape } = note
+  if (shape.type === 'point') {
+    return <circle cx={x} cy={y} r={(PIN_RADIUS + 4) / scale} fill="transparent" />
+  }
+  return <NoteOutline note={note} fill="transparent" />
+}
+
+/** The label and a pin keep their size on the screen at any zoom. */
+export function NoteView({ note, scale }: { note: Note & Part; scale: number }) {
+  const { x, y, shape, text, color } = note
+  const isPoint = shape.type === 'point'
+  const lines = text.split('\n')
+  return (
+    <>
+      {!isPoint && <NoteOutline note={note} className="note-outline" fill={color} stroke={color} />}
+      <g transform={`translate(${x} ${y}) scale(${1 / scale})`}>
+        {isPoint && <circle className="note-pin" r={PIN_RADIUS} fill={color} />}
+        {lines.map((line, index) => (
+          <text
+            key={index}
+            className="note-label"
+            x={isPoint ? PIN_RADIUS + 5 : 0}
+            y={(index - (lines.length - 1) / 2) * LINE_HEIGHT}
+            textAnchor={isPoint ? 'start' : 'middle'}
+          >
+            {line}
+          </text>
+        ))}
+      </g>
+    </>
+  )
+}
+
+function NoteOutline({ note, ...rest }: { note: Note & Part } & SVGProps<SVGRectElement>) {
+  const { left, top, width, height } = boxOf(note)
+  const { shape } = note
+  const radius = shape.type === 'round' ? shape.size / 2 : shape.type === 'rect' ? shape.radius : 0
+  return <rect x={left} y={top} width={width} height={height} rx={radius} {...rest} />
 }
 
 function DisplayView({ display }: { display: Display }) {

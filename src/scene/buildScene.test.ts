@@ -1,11 +1,14 @@
 import { expect, test } from 'vitest'
 import { buildScene } from './buildScene.ts'
+import { boxOf } from './geometry.ts'
+import { measureText } from './measureText.testing.ts'
 import type { SceneCall } from './types.ts'
 
 const enclosure: SceneCall = { method: 'enclosure', props: { width: '90mm', height: '50mm' } }
 const position = { line: 3, column: 7 }
 
-const build = (...calls: SceneCall[]) => buildScene(calls, (color) => color !== 'nonsense')
+const build = (...calls: SceneCall[]) =>
+  buildScene(calls, (color) => color !== 'nonsense', measureText)
 const buildPart = (method: string, props: unknown) => build(enclosure, { method, props, position })
 const messages = (method: string, props: unknown) =>
   buildPart(method, props).problems.map((problem) => problem.message)
@@ -120,4 +123,52 @@ test('only warns about a part outside the enclosure', () => {
   expect(scene?.parts).toHaveLength(1)
   expect(problems).toMatchObject([{ severity: 'warning', position }])
   expect(messages('button', { x: 4, y: 4, size: 8 })).toEqual([])
+})
+
+test('fills in a text and a note', () => {
+  const { scene, problems } = build(
+    enclosure,
+    { method: 'text', props: { x: 20, y: 10, text: 'Menu', height: '3mm' } },
+    { method: 'note', props: { x: 5, y: 5 } },
+    { method: 'note', props: { x: 5, y: 5, shape: 'round', size: 4, text: 'a\nb' } },
+  )
+  expect(problems).toEqual([])
+  expect(scene?.parts).toMatchObject([
+    { text: 'Menu', align: 'center', font: 'sans', color: '#fff', width: 12, fontSize: 6 },
+    { text: '', shape: { type: 'point' }, color: 'red' },
+    { text: 'a\nb', shape: { type: 'round', size: 4 } },
+  ])
+})
+
+test.each([
+  ['left', 20],
+  ['center', 14],
+  ['right', 8],
+])('puts a text aligned to its %s around its place', (align, left) => {
+  const { scene } = buildPart('text', { x: 20, y: 10, text: 'Menu', height: 3, align })
+  expect(boxOf(scene!.parts[0])).toEqual({ left, top: 8.5, width: 12, height: 3 })
+})
+
+test('warns about a text outside the enclosure, but not about a note', () => {
+  expect(messages('text', { x: 1, y: 10, text: 'Menu', height: 3 })).toEqual([
+    'The text reaches outside the enclosure',
+  ])
+  expect(messages('note', { x: -30, y: 10, shape: 'round', size: 9 })).toEqual([])
+})
+
+test.each([
+  ['text', { x: 1, y: 1, height: 3 }, 'Missing property "text" of text'],
+  ['text', { x: 1, y: 1, height: 3, text: 5 }, '"text" must be a string, not 5'],
+  ['text', { x: 1, y: 1, height: 3, text: ' ' }, '"text" must not be empty'],
+  ['text', { x: 1, y: 1, height: 3, text: 'a\nb' }, '"text" must be one line; write one'],
+  ['text', { x: 1, y: 1, height: 3, text: 'a'.repeat(201) }, 'at most 200 characters'],
+  [
+    'text',
+    { x: 1, y: 1, height: 3, text: 'a', font: 'large' },
+    'use one of "sans", "serif", "mono"',
+  ],
+  ['note', { x: 1, y: 1, size: 3 }, '"size" is not for a point; set "shape"'],
+  ['note', { x: 1, y: 1, shape: 'oval' }, 'use "point", "round" or "rect"'],
+])('reports a wrong %s %j', (method, props, message) => {
+  expect(messages(method, props)).toEqual([expect.stringContaining(message)])
 })

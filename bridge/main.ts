@@ -14,7 +14,7 @@ const DEFAULT_APP = 'http://localhost:5173/'
 const { values } = parseArgs({ options: { app: { type: 'string', default: DEFAULT_APP } } })
 const session = createSession({ app: values.app! })
 
-const INSTRUCTIONS = `controls-sim mocks up a physical control panel (enclosure, displays, buttons, rotary encoders) from one JavaScript file. The user sees it in a web page and moves parts there by dragging, which rewrites values in the same file.
+const INSTRUCTIONS = `controls-sim mocks up a physical control panel (enclosure, displays, buttons, rotary encoders, printed text) from one JavaScript file. The user sees it in a web page and moves parts there by dragging, which rewrites values in the same file.
 
 Workflow:
 1. Call scene_guide once to learn the scene language before writing a scene.
@@ -22,7 +22,7 @@ Workflow:
 3. Edit the file with your normal file tools.
 4. After each edit, call check_scene and fix the problems it reports.
 
-The user moves parts in the page, which changes the file at any time: read it again before each edit. Write x, y and sizes of parts as plain values in their own call, such as x: "20mm", so that the user can still drag them.`
+The user moves parts in the page, which changes the file at any time: read it again before each edit. Write x, y and sizes of parts as plain values in their own call, such as x: "20mm", so that the user can still drag them. Notes (scene.note) are remarks that only show while editing, such as areas to keep free: respect them when placing parts.`
 
 const text = (value: string) => ({ content: [{ type: 'text' as const, text: value }] })
 

@@ -7,7 +7,15 @@ import { snapToGrid } from './snap.ts'
 export type PartKind = Part['kind']
 
 const DISPLAY_PRESET = 'oled-0.96'
-const SIZES = { button: 8, encoder: 15 }
+const PROPERTIES: Record<
+  Exclude<PartKind, 'display'>,
+  (write: (mm: number) => string) => string
+> = {
+  button: (write) => `size: ${write(8)}`,
+  encoder: (write) => `size: ${write(15)}`,
+  text: (write) => `text: "Text", height: ${write(3)}`,
+  note: (write) => `text: "Note", shape: "rect", width: ${write(20)}, height: ${write(10)}`,
+}
 /** How far a new part is put from another one that is already in the same place. */
 const STEP = 5
 
@@ -34,5 +42,5 @@ export function newPartProperties(scene: Scene, kind: PartKind, unit: Unit, grid
   const position = `x: ${write(x)}, y: ${write(y)}`
   return kind === 'display'
     ? `${position}, preset: "${DISPLAY_PRESET}"`
-    : `${position}, size: ${write(SIZES[kind])}`
+    : `${position}, ${PROPERTIES[kind](write)}`
 }

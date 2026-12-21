@@ -40,8 +40,10 @@ ok.onPress(() => { target = 21; });
 | `scene.display({...})` | A display |
 | `scene.button({...})` | A button |
 | `scene.encoder({...})` | A rotary encoder |
+| `scene.text({...})` | Text printed on the enclosure |
+| `scene.note({...})` | A note, shown only while editing |
 
-Each takes one object with named properties. Displays, buttons and encoders are returned, so the file can draw on them or listen to them.
+Each takes one object with named properties. Displays, buttons and encoders are returned, so the file can draw on them or listen to them. Texts and notes return nothing.
 
 ## Lengths
 
@@ -62,9 +64,9 @@ A string cannot be calculated with: `"10mm" + 5` gives `"10mm5"`, which is repor
 ## Positions
 
 - The origin is the top-left corner of the enclosure; `x` goes right, `y` goes down.
-- For buttons and encoders, `x`, `y` is the **centre**.
+- For buttons, encoders and notes, `x`, `y` is the **centre**. For texts too, unless `align` says otherwise.
 - For displays, `x`, `y` is the **top-left corner of the active area**, without the bezel.
-- When parts overlap, the one created later is on top.
+- When displays and controls overlap, the one created later is on top. Texts are printed on the surface, so they are always under them.
 
 ## Parts
 
@@ -125,6 +127,43 @@ The properties describe the surface you touch.
 
 ```js
 scene.button({ x: "50mm", y: "15mm", shape: "rect", width: "12mm", height: "6mm", radius: "1mm" });
+```
+
+### Text
+
+One line printed flat on the enclosure, such as a label under a button.
+
+| Property | Type | Default |
+|---|---|---|
+| `x`, `y` | length; `y` is the middle of the capitals | required |
+| `text` | string, one line of at most 200 characters | required |
+| `height` | length, the height of a capital letter | required |
+| `align` | `"left"`, `"center"`, `"right"`: which part of the text is at `x` | `"center"` |
+| `font` | `"sans"`, `"serif"`, `"mono"` | `"sans"` |
+| `color` | colour | `"#fff"` |
+
+```js
+scene.text({ x: "50mm", y: "22mm", text: "OK", height: "2.5mm" });
+```
+
+The fonts are those of the computer, so the width can differ a little elsewhere.
+
+### Note
+
+A remark for whoever edits the panel, such as an area to keep free. It is not part of the device: only Edit mode shows it, it may lie outside the enclosure, and nothing is reported when a part overlaps it.
+
+| Property | Type | Default |
+|---|---|---|
+| `x`, `y` | length | required |
+| `text` | string; `\n` starts a new line | `""` |
+| `shape` | `"point"`, `"round"` or `"rect"` | `"point"` |
+| `size` | length, the diameter | required when round |
+| `width`, `height` | length | required when rectangular |
+| `radius` | length, rectangular only | `0` |
+| `color` | colour | `"red"` |
+
+```js
+scene.note({ x: "70mm", y: "40mm", shape: "rect", width: "20mm", height: "10mm", text: "Battery" });
 ```
 
 ## Drawing on a display
@@ -235,14 +274,16 @@ Errors are shown at the line, and the last good picture stays visible:
 - an unknown property or preset, with a suggestion for likely typos (`widht` → `width`)
 - a missing required property, or one that does not fit the shape (`size` on a rectangular button)
 - an invalid length or colour
+- a printed text that is empty or has several lines
 - an unknown icon or drawing option
 - no enclosure, or more than one
 
-A part that reaches outside the enclosure is only a warning.
+A part that reaches outside the enclosure is only a warning, and a note may lie anywhere.
 
 ## Why it is this way
 
 - **`"10mm"` instead of `mm(10)`:** it reads well, is easy to parse, and is a single value for the view to rewrite in its original unit. The cost is that lengths in different units cannot be added up; plain millimetre numbers cover calculations.
 - **`draw` callback instead of drawing directly:** the screen always matches the variables, with no clearing or redrawing by hand. It is also close to ESPHome's display lambda.
+- **`height` for texts:** the height of a capital can be checked with a ruler, a font size cannot.
 - **`size` only for diameters:** `width` and `height` mean the same everywhere, and resizing changes one plain value per side.
 - **Drawing names** are ESPHome's in camelCase where a match exists (`filled_rectangle` → `filledRectangle`).

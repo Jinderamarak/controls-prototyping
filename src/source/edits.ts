@@ -2,6 +2,9 @@ import type { AnyNode, Identifier, Node, Statement } from 'acorn'
 import { findProperty, type CallLink, type EditableCall } from './linkCalls.ts'
 import { parseProject, walk } from './parse.ts'
 
+/** The calls that return nothing, so a variable for them would be of no use. */
+const WITHOUT_RESULT = ['text', 'note']
+
 export interface TextEdit {
   from: number
   to: number
@@ -76,7 +79,8 @@ export function addCall(
   let number = 1
   while (new RegExp(`\\b${kind}${number}\\b`).test(code)) number++
   const newline = at === 0 || (!statement && code.endsWith('\n')) ? '' : '\n'
-  const declaration = `${newline}const ${kind}${number} = `
+  const variable = WITHOUT_RESULT.includes(kind) ? '' : `const ${kind}${number} = `
+  const declaration = newline + variable
   const insert = `${declaration}scene.${kind}({ ${properties} });${statement ? '' : '\n'}`
   return { edit: { from: at, to: at, insert }, callFrom: at + declaration.length }
 }

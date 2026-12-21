@@ -1,6 +1,6 @@
 # controls-sim
 
-Mock up a physical interface (displays, buttons, rotary encoders, enclosure) in code and see it before building it.
+Mock up a physical interface (displays, buttons, rotary encoders, printed text, enclosure) in code and see it before building it.
 
 - [What it does and why](docs/IDEA.md)
 - [Scene language](docs/SYNTAX.md)

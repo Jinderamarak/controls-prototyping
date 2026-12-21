@@ -49,6 +49,8 @@ export function getHandles(picture: Picture, item: Item): Handle[] {
 
   const target = getTarget(picture, item)
   if ('kind' in target && target.kind === 'display') return isFree('diagonal') ? ['corner'] : []
+  if ('kind' in target && target.kind === 'text') return isFree('height') ? ['bottom'] : []
+  if ('shape' in target && target.shape.type === 'point') return []
   if ('shape' in target && target.shape.type === 'round') {
     return isFree('size') ? ['right', 'bottom'] : []
   }
@@ -88,8 +90,8 @@ export function movePart(
 }
 
 /**
- * Resizes by dragging a handle. A button or encoder keeps its centre and a display its top-left
- * corner, so that the position in the code stays as it is.
+ * Resizes by dragging a handle. A display keeps its top-left corner and everything else its centre
+ * (a text the place it is aligned to), so that the position in the code stays as it is.
  */
 export function resizeItem(
   picture: Picture,
@@ -118,6 +120,16 @@ export function resizeItem(
     }
   }
 
+  if ('kind' in target && target.kind === 'text') {
+    const height = size('height', target.height + 2 * delta.y)
+    const ratio = height.mm / target.height
+    const { width, fontSize } = target
+    return {
+      target: { ...target, height: height.mm, width: width * ratio, fontSize: fontSize * ratio },
+      changes: { height: height.text },
+    }
+  }
+
   if ('shape' in target && target.shape.type === 'round') {
     const moved = handle === 'right' ? delta.x : delta.y
     const diameter = size('size', target.shape.size + 2 * moved)
@@ -128,7 +140,7 @@ export function resizeItem(
   }
 
   const before = 'shape' in target ? target.shape : target
-  if ('type' in before && before.type === 'round') return null
+  if ('type' in before && before.type !== 'rect') return null
   const factor = 'shape' in target ? 2 : 1
   const changes: PropertyChanges = {}
   let { width, height } = before

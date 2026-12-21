@@ -12,6 +12,8 @@ const SCENE_METHODS: Record<string, string> = {
   display: '({ x, y, preset, … })',
   button: '({ x, y, size, … })',
   encoder: '({ x, y, size, … })',
+  text: '({ x, y, text, height, … })',
+  note: '({ x, y, text, … })',
   every: '(ms, fn)',
   after: '(ms, fn)',
 }
@@ -46,7 +48,10 @@ const PART_VALUES: Record<string, string[]> = {
   shape: ['round', 'rect'],
   preset: Object.keys(PANEL_PRESETS),
   colors: Object.keys(COLOR_PRESETS),
+  align: ['left', 'center', 'right'],
+  font: ['sans', 'serif', 'mono'],
 }
+const NOTE_VALUES: Record<string, string[]> = { shape: ['point', 'round', 'rect'] }
 const DRAWING_VALUES: Record<string, string[]> = {
   color: ['on', 'off'],
   font: ['small', 'medium', 'large'],
@@ -131,7 +136,7 @@ async function completeString(
   if (parent?.name !== 'Property' || !parent.parent) return null
   const call = findCall(parent.parent, doc)
   const name = parent.firstChild && doc.sliceString(parent.firstChild.from, parent.firstChild.to)
-  const values = call && name && (call.kind === 'part' ? PART_VALUES : DRAWING_VALUES)[name]
+  const values = call && name && valuesOf(call)[name]
   return values ? result(values.map((label) => ({ label, type: 'constant' }))) : null
 }
 
@@ -151,6 +156,11 @@ interface Call {
 function propertiesOf({ kind, method }: Call): string[] | null {
   if (kind === 'drawing') return DRAWING_OPTIONS[method] ?? ['color']
   return Object.hasOwn(PROPERTIES, method) ? PROPERTIES[method as keyof typeof PROPERTIES] : null
+}
+
+function valuesOf({ kind, method }: Call): Record<string, string[]> {
+  if (kind === 'drawing') return DRAWING_VALUES
+  return method === 'note' ? NOTE_VALUES : PART_VALUES
 }
 
 /** The call that an object is given to. */

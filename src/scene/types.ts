@@ -82,4 +82,36 @@ export interface Encoder extends Control {
   steps: number
 }
 
-export type Part = (Display | Button | Encoder) & Created
+export type TextFont = 'sans' | 'serif' | 'mono'
+export type TextAlign = 'left' | 'center' | 'right'
+
+/** One line printed on the enclosure. */
+export interface PrintedText {
+  kind: 'text'
+  /** Where `align` says. */
+  x: number
+  /** Middle of the capitals. */
+  y: number
+  text: string
+  /** Of a capital letter. */
+  height: number
+  align: TextAlign
+  font: TextFont
+  color: string
+  /** Measured, like the font size that gives the wanted height. */
+  width: number
+  fontSize: number
+}
+
+/** A remark for whoever edits the panel, not a part of the device. */
+export interface Note {
+  kind: 'note'
+  /** Centre. */
+  x: number
+  y: number
+  shape: Shape | { type: 'point' }
+  text: string
+  color: string
+}
+
+export type Part = (Display | Button | Encoder | PrintedText | Note) & Created

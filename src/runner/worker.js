@@ -205,6 +205,12 @@ self.onmessage = ({ data: { code, icons, live } }) => {
       record('encoder', props)
       return Object.freeze(eventMethods('onPress', 'onRelease', 'onTurn'))
     },
+    text(props) {
+      record('text', props)
+    },
+    note(props) {
+      record('note', props)
+    },
     every(ms, fn) {
       const delay = readDelay('every', ms, 1)
       requireFunction('every', fn)

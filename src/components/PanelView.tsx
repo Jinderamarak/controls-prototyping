@@ -22,7 +22,7 @@ import {
   type Item,
 } from '../view/item.ts'
 import type { Guides } from '../view/snap.ts'
-import { PartView } from './PartView.tsx'
+import { NoteArea, NoteView, PartView } from './PartView.tsx'
 import { Rulers } from './Rulers.tsx'
 import { useItemDrag } from './useItemDrag.ts'
 import { useTrial, type Trial } from './useTrial.ts'
@@ -30,6 +30,9 @@ import { useViewport } from './useViewport.ts'
 
 /** How far an arrow key moves without a grid, in millimetres. */
 const NUDGE = 0.1
+
+/** Around a note that is a point, in screen pixels. */
+const PIN_FRAME = 9
 
 const ARROWS: Record<string, { x: number; y: number }> = {
   ArrowLeft: { x: -1, y: 0 },
@@ -81,6 +84,9 @@ export function PanelView(props: PanelViewProps) {
         [-margin, -margin, scene.enclosure.width + 2 * margin, scene.enclosure.height + 2 * margin]
 
   function onPointerDown(event: PointerEvent<SVGSVGElement>) {
+    // A field takes over its text when it is left, which is too late once another part is selected.
+    const { activeElement } = document
+    if (activeElement !== svg.current) (activeElement as HTMLElement | null)?.blur()
     if (controls.onPointerDown(event)) {
       event.currentTarget.setPointerCapture(event.pointerId)
       return
@@ -176,24 +182,27 @@ export function PanelView(props: PanelViewProps) {
             rx={enclosure.radius}
             fill={enclosure.color}
           />
-          {scene.parts.map((part, index) => (
-            <g
-              key={index}
-              data-part={part.kind}
-              data-index={index}
-              data-locked={trial ? undefined : !canMove(getLink(picture, index))}
-              data-pressed={controls.isPressed(index)}
-              data-dragging={drag.isDragging && drag.item === index}
-              onPointerEnter={() => setHovered(index)}
-              onPointerLeave={() => setHovered(null)}
-            >
-              <PartView part={targetOf(index) as Part} angle={controls.angleOf(index)} />
-            </g>
-          ))}
+          {/* Behind everything, so that the parts can still be grabbed. */}
+          {!trial && drawParts((part) => part.kind === 'note' && part.shape.type !== 'point')}
+          {/* Printed on the surface, so displays and controls cover it. */}
+          {drawParts((part) => part.kind === 'text')}
+          {drawParts((part) => part.kind !== 'text' && part.kind !== 'note')}
+          {!trial &&
+            scene.parts.map((_, index) => {
+              const part = targetOf(index) as Part
+              return (
+                part.kind === 'note' && (
+                  <g key={index} className="note" data-hovered={hovered === index}>
+                    <NoteView note={part} scale={scale} />
+                  </g>
+                )
+              )
+            })}
+          {!trial && drawParts((part) => part.kind === 'note' && part.shape.type === 'point')}
           {drag.draft?.guides && <GuideLines guides={drag.draft.guides} enclosure={enclosure} />}
           {outlined && selected !== null && (
             <Selection
-              box={frameOf(outlined)}
+              box={frameOf(outlined, scale)}
               corner={cornerOf(outlined)}
               handles={editable || drag.item !== null ? getHandles(picture, selected) : []}
               scale={scale}
@@ -221,6 +230,32 @@ export function PanelView(props: PanelViewProps) {
     </>
   )
 
+  /** Draws the parts of one layer, in creation order. */
+  function drawParts(isInLayer: (part: Part) => boolean) {
+    return scene.parts.map((original, index) => {
+      if (!isInLayer(original)) return null
+      const part = targetOf(index) as Part
+      return (
+        <g
+          key={index}
+          data-part={part.kind}
+          data-index={index}
+          data-locked={trial ? undefined : !canMove(getLink(picture, index))}
+          data-pressed={controls.isPressed(index)}
+          data-dragging={drag.isDragging && drag.item === index}
+          onPointerEnter={() => setHovered(index)}
+          onPointerLeave={() => setHovered(null)}
+        >
+          {part.kind === 'note' ? (
+            <NoteArea note={part} scale={scale} />
+          ) : (
+            <PartView part={part} angle={controls.angleOf(index)} />
+          )}
+        </g>
+      )
+    })
+  }
+
   function describe(): string {
     if (trial) return describeTrial(trial, hovered === null ? undefined : scene.parts[hovered])
     const item = drag.item ?? hovered ?? selected
@@ -232,9 +267,13 @@ export function PanelView(props: PanelViewProps) {
       return `enclosure: ${format(target.width)} × ${format(target.height)} ${unit}`
     }
     const { width, height } = boxOf(target)
-    const isRound = target.kind !== 'display' && target.shape.type === 'round'
-    const dimensions = isRound ? `⌀ ${format(width)}` : `${format(width)} × ${format(height)}`
-    const text = `${target.kind}: x ${format(target.x)}, y ${format(target.y)}, ${dimensions} ${unit}`
+    const shape = 'shape' in target ? target.shape.type : 'rect'
+    const dimensions = {
+      point: '',
+      round: `, ⌀ ${format(width)}`,
+      rect: `, ${format(width)} × ${format(height)}`,
+    }[shape]
+    const text = `${target.kind}: x ${format(target.x)}, y ${format(target.y)}${dimensions} ${unit}`
     return canMove(link) ? text : `${text}; edited in code, because ${lockReason(link)}`
   }
 }
@@ -246,16 +285,17 @@ function describeTrial({ isStopped }: Trial, part: Part | undefined): string {
   return 'Click buttons, scroll over encoders to turn them'
 }
 
-/** What the selection surrounds; a display with its bezel. */
-function frameOf(target: Part | Enclosure): Box {
+/** What the selection surrounds; a display with its bezel, a point with its pin. */
+function frameOf(target: Part | Enclosure, scale: number): Box {
   if (!('kind' in target)) return { left: 0, top: 0, ...target }
   const box = boxOf(target)
-  const bezel = target.kind === 'display' ? target.bezel : 0
+  const isPoint = target.kind === 'note' && target.shape.type === 'point'
+  const margin = isPoint ? PIN_FRAME / scale : target.kind === 'display' ? target.bezel : 0
   return {
-    left: box.left - bezel,
-    top: box.top - bezel,
-    width: box.width + 2 * bezel,
-    height: box.height + 2 * bezel,
+    left: box.left - margin,
+    top: box.top - margin,
+    width: box.width + 2 * margin,
+    height: box.height + 2 * margin,
   }
 }
 

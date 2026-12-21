@@ -11,6 +11,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { toHexColor } from '../scene/isCssColor.ts'
 import type { Scene } from '../scene/types.ts'
 import { buildModel, disposeModel } from './buildModel.ts'
+import { drawText } from './drawText.ts'
 
 /** From where the panel is seen at first: from the front, a bit from the right and from above. */
 const DIRECTION = new Vector3(0.45, 0.5, 1).normalize()
@@ -89,7 +90,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
         world.remove(model)
         disposeModel(model)
       }
-      model = buildModel(scene, toHexColor)
+      model = buildModel(scene, toHexColor, drawText)
       world.add(model)
 
       const { width, height, depth } = scene.enclosure

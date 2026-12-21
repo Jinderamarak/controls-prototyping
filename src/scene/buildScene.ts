@@ -2,11 +2,14 @@ import { boxOf } from './geometry.ts'
 import { COLOR_PRESETS, PANEL_PRESETS } from './presets.ts'
 import { PROPERTIES } from './schema.ts'
 import { suggest } from './suggest.ts'
+import type { MeasureText } from './textFont.ts'
 import type {
   Display,
   DisplayColors,
   Enclosure,
+  Note,
   Part,
+  PrintedText,
   Problem,
   Scene,
   SceneCall,
@@ -21,6 +24,8 @@ type IsColor = (value: string) => boolean
 
 /** Also in worker.js. */
 const MAX_RESOLUTION = 2048
+/** Longer texts would not be sharp in 3D. */
+const MAX_TEXT_LENGTH = 200
 
 /** Rounding tolerance, so that a part exactly at the edge is not reported. */
 const EPSILON = 1e-6
@@ -31,6 +36,7 @@ const EPSILON = 1e-6
 export function buildScene(
   calls: readonly SceneCall[],
   isColor: IsColor,
+  measureText: MeasureText,
 ): { scene: Scene | null; problems: Problem[] } {
   const problems: Problem[] = []
   const placed: { part: Part; call: SceneCall }[] = []
@@ -63,6 +69,12 @@ export function buildScene(
           },
           call,
         })
+        break
+      case 'text':
+        placed.push({ part: { callIndex, ...readText(props, measureText) }, call })
+        break
+      case 'note':
+        placed.push({ part: { callIndex, ...readNote(props) }, call })
         break
       default:
         props.error(`Unknown scene method ${quote(call.method)}`)
@@ -134,7 +146,48 @@ function readControl(props: Props, kind: 'button' | 'encoder') {
   }
 }
 
-function readShape(props: Props): Shape {
+function readText(props: Props, measureText: MeasureText): PrintedText {
+  props.allow(PROPERTIES.text)
+  const text = props.printedText()
+  const height = props.length('height', { min: 'positive' })
+  const font = props.choice('font', ['sans', 'serif', 'mono'], 'sans')
+  const measured = measureText(text, font)
+  const fontSize = height / measured.capital
+  return {
+    kind: 'text',
+    x: props.length('x'),
+    y: props.length('y'),
+    text,
+    height,
+    align: props.choice('align', ['left', 'center', 'right'], 'center'),
+    font,
+    color: props.color('color', '#fff'),
+    width: measured.width * fontSize,
+    fontSize,
+  }
+}
+
+function readNote(props: Props): Note {
+  props.allow(PROPERTIES.note)
+  return {
+    kind: 'note',
+    x: props.length('x'),
+    y: props.length('y'),
+    shape: readNoteShape(props),
+    text: props.string('text', ''),
+    color: props.color('color', 'red'),
+  }
+}
+
+function readNoteShape(props: Props): Note['shape'] {
+  const type = props.get('shape') ?? 'point'
+  if (type !== 'point') return readShape(props, '"point", "round" or "rect"')
+  const names = ['size', 'width', 'height', 'radius']
+  props.reject(names, 'is not for a point; set "shape" to "round" or "rect"')
+  return { type }
+}
+
+function readShape(props: Props, allowed = '"round" or "rect"'): Shape {
   const type = props.get('shape') ?? 'round'
   if (type === 'round') {
     props.reject(['width', 'height', 'radius'], 'is only for shape "rect"; use "size"')
@@ -146,7 +199,7 @@ function readShape(props: Props): Shape {
     const height = props.length('height', { min: 'positive' })
     return { type, width, height, radius: cornerRadius(props, width, height) }
   }
-  props.error(`Invalid shape ${quote(type)}; use "round" or "rect"`)
+  props.error(`Invalid shape ${quote(type)}; use ${allowed}`)
   return { type: 'round', size: 0 }
 }
 
@@ -156,6 +209,8 @@ function cornerRadius(props: Props, width: number, height: number): number {
 }
 
 function reachesOutside(part: Part, enclosure: Enclosure): boolean {
+  // A remark can also stand next to the device.
+  if (part.kind === 'note') return false
   const box = boxOf(part)
   const bezel = part.kind === 'display' ? part.bezel : 0
   return (
@@ -231,6 +286,37 @@ class Props {
     const value = this.get(name) ?? fallback
     if (typeof value === 'string' && this.isColor(value)) return value
     this.error(`Invalid colour ${quote(value)} for "${name}"`)
+    return fallback
+  }
+
+  string(name: string, fallback?: string): string {
+    const value = this.get(name) ?? fallback
+    if (typeof value === 'string') return value
+    if (value === undefined) this.missing(name)
+    else this.error(`"${name}" must be a string, not ${quote(value)}`)
+    return ''
+  }
+
+  printedText(): string {
+    const before = this.problems.length
+    const text = this.string('text')
+    if (this.problems.length > before) return text
+    if (text.trim() === '') this.error('"text" must not be empty')
+    if (/[\n\r\u2028\u2029]/.test(text)) {
+      this.error('"text" must be one line; write one scene.text for each line')
+    }
+    if (text.length > MAX_TEXT_LENGTH) {
+      this.error(`"text" can have at most ${MAX_TEXT_LENGTH} characters`)
+    }
+    return text
+  }
+
+  choice<T extends string>(name: string, values: T[], fallback: T): T {
+    const value = this.get(name) ?? fallback
+    const found = values.find((known) => known === value)
+    if (found) return found
+    const list = values.map(quote).join(', ')
+    this.error(`Invalid value ${quote(value)} for "${name}"; use one of ${list}`)
     return fallback
   }
 
