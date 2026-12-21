@@ -9,11 +9,14 @@ Mock up a physical interface (displays, buttons, rotary encoders, enclosure) in 
 
 A local agent (Claude Code or any MCP client) can write the scene file while you move parts in the page. It starts the bridge, an MCP server, which keeps the page and the file on disk in step. The agent gives you the link to open.
 
-Build the bridge, which needs Node 20 or newer to run:
+Build the bridge with the project's Node version (see [Development](#development)):
 
 ```sh
+fnm use
 npm run build:bridge
 ```
+
+The built `bridge/dist/main.mjs` is one file without dependencies and runs on any Node from 20 on; only the build needs the newer version.
 
 Add it to Claude Code:
 
