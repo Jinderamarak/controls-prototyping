@@ -149,7 +149,7 @@ test('puts only pixels of the right size on a display', () => {
     code: '',
     links: [],
     scene: {
-      enclosure: { callIndex: 0, width: 9, height: 9, radius: 0, color: '#222' },
+      enclosure: { callIndex: 0, width: 9, height: 9, radius: 0, depth: 20, color: '#222' },
       parts: [
         { ...display, callIndex: 1 },
         { ...display, callIndex: 2 },

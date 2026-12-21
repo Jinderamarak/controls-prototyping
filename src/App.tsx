@@ -1,16 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { CodeEditor, type CodeEditorHandle } from './components/CodeEditor.tsx'
 import { FileBar } from './components/FileBar.tsx'
 import { PanelView } from './components/PanelView.tsx'
 import { ProblemList } from './components/ProblemList.tsx'
 import { SidePanel } from './components/SidePanel.tsx'
-import { Toolbar } from './components/Toolbar.tsx'
+import { Toolbar, type Mode } from './components/Toolbar.tsx'
 import { EXAMPLE } from './example.ts'
 import { addCall, deleteCall, setProperties, type PropertyChanges } from './source/edits.ts'
 import { loadProject, loadSettings, saveProject, saveSettings, type Settings } from './storage.ts'
 import { useScene, type Source } from './useScene.ts'
 import { getLink, type Item } from './view/item.ts'
 import { newPartProperties, type PartKind } from './view/newPart.ts'
+
+const Preview3D = lazy(() =>
+  import('./components/Preview3D.tsx').catch(() => ({
+    default: () => <p className="stage message">The 3D view could not be loaded</p>,
+  })),
+)
 
 export function App() {
   const [initialCode] = useState(() => loadProject() ?? EXAMPLE)
@@ -19,14 +25,15 @@ export function App() {
   const [settings, setSettings] = useState(loadSettings)
   const [selection, setSelection] = useState<Item | null>(null)
   const [notice, setNotice] = useState('')
-  /** Counts the runs in which the controls work; null while editing. */
-  const [attempt, setAttempt] = useState<number | null>(null)
-  const isTrying = attempt !== null
+  const [mode, setMode] = useState<Mode>('edit')
+  const isTrying = mode === 'try'
+  /** Counts the restarts while trying. */
+  const [attempt, setAttempt] = useState(0)
   /** Where the call of a part just added starts, until there is a picture with it. */
   const added = useRef<{ code: string; callFrom: number }>(null)
   const editor = useRef<CodeEditorHandle>(null)
 
-  const { picture, problems, sendEvent } = useScene(source, attempt)
+  const { picture, problems, sendEvent } = useScene(source, isTrying ? attempt : null)
   const isCurrent = picture?.code === source.code
   const hasErrors = problems.some(({ severity }) => severity === 'error')
   // The selected part may have been removed in the code.
@@ -119,12 +126,12 @@ export function App() {
         <Toolbar
           settings={settings}
           canAdd={picture !== null && !hasErrors}
-          isTrying={isTrying}
-          onTry={(next) => {
-            if (next !== isTrying) setAttempt(next ? 0 : null)
+          mode={mode}
+          onMode={(next) => {
+            setMode(next)
             setNotice('')
           }}
-          onRestart={() => setAttempt((last) => (last ?? 0) + 1)}
+          onRestart={() => setAttempt((last) => last + 1)}
           onAdd={add}
           onSettings={(next: Settings) => {
             setSettings(next)
@@ -139,17 +146,23 @@ export function App() {
               </p>
             )}
             <div className="view">
-              <PanelView
-                picture={picture}
-                editable={isCurrent}
-                selected={selected}
-                unit={settings.unit}
-                grid={settings.grid}
-                onSelect={select}
-                onChange={change}
-                onDelete={remove}
-                trial={isTrying ? { isStopped: hasErrors, onEvent: sendEvent } : null}
-              />
+              {mode === '3d' ? (
+                <Suspense fallback={<p className="stage message">Loading the 3D view…</p>}>
+                  <Preview3D scene={picture.scene} />
+                </Suspense>
+              ) : (
+                <PanelView
+                  picture={picture}
+                  editable={isCurrent}
+                  selected={selected}
+                  unit={settings.unit}
+                  grid={settings.grid}
+                  onSelect={select}
+                  onChange={change}
+                  onDelete={remove}
+                  trial={isTrying ? { isStopped: hasErrors, onEvent: sendEvent } : null}
+                />
+              )}
             </div>
             {!isTrying && (
               <SidePanel

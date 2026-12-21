@@ -19,7 +19,7 @@ test('fills in defaults and converts lengths', () => {
 
   expect(problems).toEqual([])
   expect(scene).toEqual({
-    enclosure: { callIndex: 0, width: 90, height: 50, radius: 0, color: '#222' },
+    enclosure: { callIndex: 0, width: 90, height: 50, radius: 0, depth: 20, color: '#222' },
     parts: [
       {
         callIndex: 1,
@@ -27,6 +27,7 @@ test('fills in defaults and converts lengths', () => {
         x: 25.4,
         y: 10,
         shape: { type: 'round', size: 8 },
+        depth: 2,
         color: '#888',
       },
       {
@@ -35,11 +36,21 @@ test('fills in defaults and converts lengths', () => {
         x: 60,
         y: 20,
         shape: { type: 'rect', width: 10, height: 6, radius: 3 },
+        depth: 12,
         color: '#888',
         steps: 20,
       },
     ],
   })
+})
+
+test('reads depths, which only an enclosure must have', () => {
+  const { scene } = build(
+    { method: 'enclosure', props: { width: 90, height: 50, depth: '1in' } },
+    { method: 'button', props: { x: 5, y: 5, size: 8, depth: 0 } },
+  )
+  expect(scene).toMatchObject({ enclosure: { depth: 25.4 }, parts: [{ depth: 0 }] })
+  expect(build({ method: 'enclosure', props: { width: 9, height: 5, depth: 0 } }).scene).toBeNull()
 })
 
 test('derives the display size from diagonal and resolution', () => {

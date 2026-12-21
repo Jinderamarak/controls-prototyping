@@ -99,7 +99,8 @@ This is the riskiest part, so it gets a prototype early.
 
 - **Flow:** code → run → scene (enclosure, parts, framebuffers) → view. The scene is always derived and never saved.
 - **Lengths:** converted to millimetres when the scene is built; the original text and unit remain in the code.
-- **Panel:** SVG in millimetre units. Parts can take an optional depth later for 3D.
+- **Panel:** SVG in millimetre units.
+- **3D view:** three.js, loaded when it is first opened. It is built from the same scene; the enclosure and controls have an optional `depth`, which only this view uses.
 - **Display:** 1-bit framebuffer, drawn as an SVG path of its lit pixels, so it stays sharp when a pixel is not a whole number of screen pixels.
 - **Fonts and icons:** bitmap fonts in a few sizes, so text stays sharp; icons are turned from vector into 1-bit at the requested size and loaded on demand.
 - **Running code:** in a Web Worker that is stopped on timeout, so an endless loop cannot freeze the editor. A shared project file is somebody else's code, so it must be isolated from the page, saved projects and the network. In Try mode the worker stays alive between events and has to answer regular checks.
@@ -112,7 +113,7 @@ This is the riskiest part, so it gets a prototype early.
 3. **Display:** pixel grid, colour presets, text, shapes and icons
 4. **Editor comfort:** side panel, add/resize/delete, snapping, align, zoom, code completion, autosave, export/import. *MVP complete*
 5. **Interactions:** Try mode, in which buttons can be clicked and encoders turned with the scroll wheel or by dragging; events, timers, state
-6. **3D preview:** view-only, generated from the same scene
+6. **3D preview:** view-only, generated from the same scene, with an optional depth of the enclosure and controls
 
 ## Open questions
 

@@ -14,35 +14,50 @@ const GRIDS = [
 
 const KINDS: PartKind[] = ['button', 'encoder', 'display']
 
+const MODES = [
+  { value: 'edit', label: 'Edit' },
+  { value: 'try', label: 'Try' },
+  { value: '3d', label: '3D' },
+] as const
+
+/** What the view is for: changing the panel, working its controls, or looking at it. */
+export type Mode = (typeof MODES)[number]['value']
+
 interface ToolbarProps {
   settings: Settings
   canAdd: boolean
-  isTrying: boolean
-  onTry: (isTrying: boolean) => void
+  mode: Mode
+  onMode: (mode: Mode) => void
   onRestart: () => void
   onAdd: (kind: PartKind) => void
   onSettings: (settings: Settings) => void
 }
 
 export function Toolbar(props: ToolbarProps) {
-  const { settings, canAdd, isTrying, onTry, onRestart, onAdd, onSettings } = props
+  const { settings, canAdd, mode, onMode, onRestart, onAdd, onSettings } = props
   const modes = (
     <div className="modes" role="group" aria-label="Mode">
-      <button type="button" aria-pressed={!isTrying} onClick={() => onTry(false)}>
-        Edit
-      </button>
-      <button type="button" aria-pressed={isTrying} onClick={() => onTry(true)}>
-        Try
-      </button>
+      {MODES.map(({ value, label }) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={mode === value}
+          onClick={() => onMode(value)}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   )
-  if (isTrying) {
+  if (mode !== 'edit') {
     return (
       <div className="toolbar">
         {modes}
-        <button type="button" onClick={onRestart}>
-          Restart
-        </button>
+        {mode === 'try' && (
+          <button type="button" onClick={onRestart}>
+            Restart
+          </button>
+        )}
       </div>
     )
   }

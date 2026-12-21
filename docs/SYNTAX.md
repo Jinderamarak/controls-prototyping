@@ -76,6 +76,7 @@ Colours are any CSS colour: `"red"`, `"#222"`, `"rgb(20 20 20)"`.
 |---|---|---|
 | `width`, `height` | length | required |
 | `radius` | length | `0` |
+| `depth` | length from front to back, for the 3D view | `20` |
 | `color` | colour | `"#222"` |
 
 ### Display
@@ -118,6 +119,7 @@ The properties describe the surface you touch.
 | `size` | length, the diameter | required when round |
 | `width`, `height` | length | required when rectangular |
 | `radius` | length, rectangular only | `0` |
+| `depth` | how far it stands out, for the 3D view; can be `0` | `2` for a button, `12` for an encoder |
 | `color` | colour | `"#888"` |
 | `steps` | steps per turn, encoder only | `20` |
 

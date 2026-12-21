@@ -14,6 +14,9 @@ import type {
 } from './types.ts'
 import { parseLength } from './units.ts'
 
+/** Only the 3D view shows depths, so they are typical values unless written. */
+const DEPTHS = { enclosure: 20, button: 2, encoder: 12 }
+
 type IsColor = (value: string) => boolean
 
 /** Also in worker.js. */
@@ -46,7 +49,7 @@ export function buildScene(
         break
       case 'button':
         placed.push({
-          part: { callIndex, kind: 'button', ...readControl(props, PROPERTIES.button) },
+          part: { callIndex, kind: 'button', ...readControl(props, 'button') },
           call,
         })
         break
@@ -55,7 +58,7 @@ export function buildScene(
           part: {
             callIndex,
             kind: 'encoder',
-            ...readControl(props, PROPERTIES.encoder),
+            ...readControl(props, 'encoder'),
             steps: props.steps(),
           },
           call,
@@ -96,6 +99,7 @@ function readEnclosure(props: Props) {
     width,
     height,
     radius: cornerRadius(props, width, height),
+    depth: props.length('depth', { min: 'positive', fallback: DEPTHS.enclosure }),
     color: props.color('color', '#222'),
   }
 }
@@ -119,12 +123,13 @@ function readDisplay(props: Props): Display {
   }
 }
 
-function readControl(props: Props, allowed: string[]) {
-  props.allow(allowed)
+function readControl(props: Props, kind: 'button' | 'encoder') {
+  props.allow(PROPERTIES[kind])
   return {
     x: props.length('x'),
     y: props.length('y'),
     shape: readShape(props),
+    depth: props.length('depth', { min: 'zero', fallback: DEPTHS[kind] }),
     color: props.color('color', '#888'),
   }
 }

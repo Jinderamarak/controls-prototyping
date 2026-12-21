@@ -146,7 +146,7 @@ function Color({ editor, effective }: { editor: Editor; effective: string }) {
 }
 
 function EnclosureFields({ editor, enclosure }: { editor: Editor; enclosure: Enclosure }) {
-  const { width, height, radius, color } = enclosure
+  const { width, height, radius, depth, color } = enclosure
   return (
     <>
       <Length editor={editor} label="Width" name="width" effective={width} min="positive" />
@@ -159,13 +159,21 @@ function EnclosureFields({ editor, enclosure }: { editor: Editor; enclosure: Enc
         min="zero"
         isOptional
       />
+      <Length
+        editor={editor}
+        label="Depth (3D)"
+        name="depth"
+        effective={depth}
+        min="positive"
+        isOptional
+      />
       <Color editor={editor} effective={color} />
     </>
   )
 }
 
 function ControlFields({ editor, control }: { editor: Editor; control: Button | Encoder }) {
-  const { shape, color } = control
+  const { shape, depth, color } = control
 
   const changeShape = (type: string) => {
     if (type === shape.type) return
@@ -226,6 +234,14 @@ function ControlFields({ editor, control }: { editor: Editor; control: Button | 
           />
         </>
       )}
+      <Length
+        editor={editor}
+        label="Depth (3D)"
+        name="depth"
+        effective={depth}
+        min="zero"
+        isOptional
+      />
       <Color editor={editor} effective={color} />
       {control.kind === 'encoder' && (
         <Field label="Steps per turn" isLocked={isLocked(editor, 'steps')}>

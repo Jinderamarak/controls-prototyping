@@ -36,6 +36,8 @@ export interface Enclosure extends Created {
   width: number
   height: number
   radius: number
+  /** From front to back. */
+  depth: number
   color: string
 }
 
@@ -66,6 +68,8 @@ interface Control {
   x: number
   y: number
   shape: Shape
+  /** How far it stands out of the enclosure. */
+  depth: number
   color: string
 }
 
