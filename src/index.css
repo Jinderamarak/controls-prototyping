@@ -9,17 +9,125 @@ body {
 
 .layout {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   height: 100vh;
 }
 
 .pane {
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  overflow: auto;
+  min-height: 0;
 }
 
 .pane + .pane {
   border-left: 1px solid light-dark(#ddd, #333);
+}
+
+@media (max-width: 700px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .pane + .pane {
+    border-top: 1px solid light-dark(#ddd, #333);
+    border-left: none;
+  }
+}
+
+.code-editor {
+  flex: 1;
+  min-height: 0;
+}
+
+.code-editor .cm-editor {
+  height: 100%;
+  font-size: 14px;
+}
+
+.problems {
+  flex: none;
+  max-height: 30%;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  font-size: 14px;
+  list-style: none;
+}
+
+.problems li {
+  padding: 6px 12px;
+  border-top: 1px solid light-dark(#ddd, #333);
+  overflow-wrap: anywhere;
+}
+
+.problems li[data-severity='error'] {
+  color: light-dark(#b3261e, #ff9a91);
+}
+
+.problems li[data-severity='warning'] {
+  color: light-dark(#7a5200, #f0c060);
+}
+
+.problems button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.problems button:hover {
+  text-decoration: underline;
+}
+
+.panel {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+/* Keeps a part visible on an enclosure of the same colour. */
+.panel .outline {
+  stroke: rgb(128 128 128 / 0.6);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.panel [data-part] {
+  touch-action: none;
+}
+
+.panel [data-locked='false'] {
+  cursor: grab;
+}
+
+.panel [data-dragging='true'] {
+  cursor: grabbing;
+}
+
+.panel [data-locked='true'] {
+  cursor: not-allowed;
+}
+
+.panel [data-part]:hover .outline {
+  stroke: #4c9ffe;
+  stroke-width: 2px;
+}
+
+.panel [data-locked='true']:hover .outline {
+  stroke: #e0a030;
+  stroke-dasharray: 5 3;
+}
+
+.status {
+  flex: none;
+  margin: 0;
+  padding: 6px 12px;
+  border-top: 1px solid light-dark(#ddd, #333);
+  color: light-dark(#555, #aaa);
+  font-size: 14px;
 }

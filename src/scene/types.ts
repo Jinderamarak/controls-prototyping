@@ -1,0 +1,75 @@
+/** Position in the project file; both are counted from 1. */
+export interface SourcePosition {
+  line: number
+  column: number
+}
+
+export interface Problem {
+  severity: 'error' | 'warning'
+  message: string
+  /** Missing when the problem belongs to the whole file. */
+  position?: SourcePosition
+}
+
+/** One `scene.*` call recorded by the runner. The arguments are unchecked project data. */
+export interface SceneCall {
+  method: string
+  props: unknown
+  position?: SourcePosition
+}
+
+/** All lengths in a scene are millimetres. */
+export interface Scene {
+  enclosure: Enclosure
+  /** In creation order, so later parts are on top. */
+  parts: Part[]
+}
+
+export interface Enclosure {
+  width: number
+  height: number
+  radius: number
+  color: string
+}
+
+export interface DisplayColors {
+  fg: string
+  bg: string
+}
+
+export interface Display {
+  kind: 'display'
+  /** Top-left corner of the active area. */
+  x: number
+  y: number
+  width: number
+  height: number
+  bezel: number
+  resolution: [number, number]
+  colors: DisplayColors
+}
+
+export type Shape =
+  { type: 'round'; size: number } | { type: 'rect'; width: number; height: number; radius: number }
+
+interface Control {
+  /** Centre. */
+  x: number
+  y: number
+  shape: Shape
+  color: string
+}
+
+export interface Button extends Control {
+  kind: 'button'
+}
+
+export interface Encoder extends Control {
+  kind: 'encoder'
+  steps: number
+}
+
+export type Part = (Display | Button | Encoder) & {
+  /** Which of the recorded calls created it. */
+  callIndex: number
+}
