@@ -1,16 +1,21 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { CodeEditor, type CodeEditorHandle } from './components/CodeEditor.tsx'
-import { FileBar } from './components/FileBar.tsx'
+import { FileBar, type Storage } from './components/FileBar.tsx'
 import { PanelView } from './components/PanelView.tsx'
 import { ProblemList } from './components/ProblemList.tsx'
 import { SidePanel } from './components/SidePanel.tsx'
 import { Toolbar, type Mode } from './components/Toolbar.tsx'
 import { EXAMPLE } from './example.ts'
+import type { FileEvent } from './link/fileLink.ts'
+import { readLinkAddress, useFileLink } from './link/useFileLink.ts'
 import { addCall, deleteCall, setProperties, type PropertyChanges } from './source/edits.ts'
 import { loadProject, loadSettings, saveProject, saveSettings, type Settings } from './storage.ts'
 import { useScene, type Source } from './useScene.ts'
 import { getLink, type Item } from './view/item.ts'
 import { newPartProperties, type PartKind } from './view/newPart.ts'
+
+/** Typing is written to the linked file after this pause. */
+const FILE_SAVE_PAUSE_MS = 300
 
 const Preview3D = lazy(() =>
   import('./components/Preview3D.tsx').catch(() => ({
@@ -19,8 +24,13 @@ const Preview3D = lazy(() =>
 )
 
 export function App() {
-  const [initialCode] = useState(() => loadProject() ?? EXAMPLE)
-  const [source, setSource] = useState<Source>({ code: initialCode, isTyped: false })
+  /** The agent's bridge, when the page was opened with its link. */
+  const [linkAddress] = useState(readLinkAddress)
+  /** What the editor starts with; a new key starts it again, with a fresh undo history. */
+  const [opened, setOpened] = useState(() =>
+    linkAddress ? null : { key: 'browser', code: loadProject() ?? EXAMPLE },
+  )
+  const [source, setSource] = useState<Source>({ code: opened?.code ?? '', isTyped: false })
   const [isSaved, setIsSaved] = useState(true)
   const [settings, setSettings] = useState(loadSettings)
   const [selection, setSelection] = useState<Item | null>(null)
@@ -33,7 +43,7 @@ export function App() {
   const added = useRef<{ code: string; callFrom: number }>(null)
   const editor = useRef<CodeEditorHandle>(null)
 
-  const { picture, problems, sendEvent } = useScene(source, isTrying ? attempt : null)
+  const { picture, problems, checkedCode, sendEvent } = useScene(source, isTrying ? attempt : null)
   const isCurrent = picture?.code === source.code
   const hasErrors = problems.some(({ severity }) => severity === 'error')
   // The selected part may have been removed in the code.
@@ -58,6 +68,33 @@ export function App() {
     setSelection(item)
     setNotice('')
   }
+
+  const onFile = ({ path, text, isNewPath, hadUnsaved }: FileEvent) => {
+    if (isNewPath) {
+      setOpened({ key: path, code: text })
+      setSource({ code: text, isTyped: false })
+      select(null)
+      return
+    }
+    editor.current?.sync(text)
+    if (hadUnsaved) {
+      setNotice('The file changed while you were editing it. Undo brings your last change back.')
+    }
+  }
+  const fileLink = useFileLink(linkAddress, onFile)
+  const storage: Storage = linkAddress
+    ? { kind: 'file', link: fileLink.state }
+    : { kind: 'browser', isSaved }
+
+  // Tells the agent what is wrong with the file it wrote.
+  // Sent again for another file, even when its text is the same.
+  const { checked } = fileLink
+  const openedKey = opened?.key
+  useEffect(() => {
+    if (openedKey && checkedCode !== null && checkedCode === source.code) {
+      checked(checkedCode, problems)
+    }
+  }, [checked, checkedCode, problems, source.code, openedKey])
 
   const change = (item: Item, changes: PropertyChanges): boolean => {
     if (!picture) return false
@@ -102,25 +139,33 @@ export function App() {
       <section className="pane" aria-label="Code">
         <FileBar
           code={source.code}
-          isSaved={isSaved}
+          storage={storage}
           onImport={(code) => {
             editor.current?.replace(code)
             select(null)
           }}
         />
-        <CodeEditor
-          ref={editor}
-          initialCode={initialCode}
-          problems={problems}
-          onChange={(code, isTyped) => {
-            setSource({ code, isTyped })
-            setIsSaved(saveProject(code))
-          }}
-        />
-        <ProblemList
-          problems={problems}
-          onSelect={(position) => editor.current?.reveal(position)}
-        />
+        {opened ? (
+          <CodeEditor
+            key={opened.key}
+            ref={editor}
+            initialCode={opened.code}
+            problems={problems}
+            onChange={(code, isTyped) => {
+              setSource({ code, isTyped })
+              if (linkAddress) fileLink.save(code, isTyped ? FILE_SAVE_PAUSE_MS : 0)
+              else setIsSaved(saveProject(code))
+            }}
+          />
+        ) : (
+          <LinkMessage status={fileLink.state.status} />
+        )}
+        {opened && (
+          <ProblemList
+            problems={problems}
+            onSelect={(position) => editor.current?.reveal(position)}
+          />
+        )}
       </section>
       <section className="pane" aria-label="Preview">
         <Toolbar
@@ -180,5 +225,22 @@ export function App() {
         )}
       </section>
     </main>
+  )
+}
+
+/** Shown instead of the code until the agent's bridge sends the file. */
+function LinkMessage({ status }: { status: string }) {
+  if (status === 'connecting')
+    return <p className="code-editor message">Connecting to the agent…</p>
+  return (
+    <div className="code-editor message">
+      <p>
+        The agent's bridge cannot be reached. It runs only while the agent's session is open, and
+        each session has its own link: ask the agent for a new one.
+      </p>
+      <p>
+        <a href={location.pathname + location.search}>Open the project kept in this browser</a>
+      </p>
+    </div>
   )
 }

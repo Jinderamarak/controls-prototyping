@@ -16,6 +16,7 @@ Quickly mock up a physical interface (displays, buttons, rotary encoders, enclos
 | Syntax | Described in [SYNTAX.md](SYNTAX.md) |
 | Units | Every length can carry its own unit; millimetres by default |
 | Output | Save/load that one `.js` file |
+| Agents | A local agent writes the file; a bridge it starts as an MCP server keeps the open page and the file on disk in step |
 
 ## What a project looks like
 
@@ -114,6 +115,19 @@ This is the riskiest part, so it gets a prototype early.
 4. **Editor comfort:** side panel, add/resize/delete, snapping, align, zoom, code completion, autosave, export/import. *MVP complete*
 5. **Interactions:** Try mode, in which buttons can be clicked and encoders turned with the scroll wheel or by dragging; events, timers, state
 6. **3D preview:** view-only, generated from the same scene, with an optional depth of the enclosure and controls
+7. **Agent bridge:** an agent writes the scene file and the user moves parts in the page, which writes back to the same file
+
+## Agent bridge
+
+An agent writes setup and behaviour, and the user then places the parts by hand. The app stays a static page, so the agent starts a small local program, the bridge, as an MCP server.
+
+- The scene stays a `.js` file on disk. The agent edits it with its own file tools; the bridge watches the file and sends changes to the page, and writes the page's changes back.
+- Tools: `scene_guide` (this language), `open_scene` (link a file; returns the page's link) and `check_scene` (the problems the page found in the file as it is on disk).
+- The page connects to `ws://127.0.0.1`, port 4747 or the next free one. It is opened with `#bridge=<port>:<token>`; the bridge accepts only the app's origin and that token, because any website could try the port.
+- The port is open from the first `open_scene` until the agent's session ends. Each session has a new token, so a new link.
+- When the page and the disk change at once, the disk wins; the page says so, and undo brings its change back.
+- Distributed as one bundled JavaScript file for Node 20 or newer, meant for npm and `npx`.
+- Later: a screenshot tool; hosting, after which an HTTPS page has to reach `127.0.0.1` (Chrome may ask for local network access, Safari is likely to refuse).
 
 ## Open questions
 

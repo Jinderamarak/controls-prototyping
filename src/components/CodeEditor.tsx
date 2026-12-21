@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useImperativeHandle, useRef, type Ref } from
 import type { Problem, SourcePosition } from '../scene/types.ts'
 import { createSceneCompletion } from '../completion/sceneCompletion.ts'
 import { icons } from '../icons/iconLibrary.ts'
+import { difference } from '../source/difference.ts'
 import type { TextEdit } from '../source/edits.ts'
 
 export interface CodeEditorHandle {
@@ -17,6 +18,8 @@ export interface CodeEditorHandle {
   edit(code: string, edits: TextEdit[]): boolean
   /** Replaces the whole text, which can be undone. */
   replace(code: string): void
+  /** Takes over text changed elsewhere; only what differs is replaced, so the cursor stays. */
+  sync(code: string): void
 }
 
 interface CodeEditorProps {
@@ -116,6 +119,13 @@ export function CodeEditor({ initialCode, problems, onChange, ref }: CodeEditorP
         annotations: isolateHistory.of('full'),
         scrollIntoView: true,
       })
+    },
+    sync(code) {
+      const view = editor.current
+      if (!view) return
+      const change = difference(view.state.doc.toString(), code)
+      if (!change) return
+      view.dispatch({ changes: change, annotations: isolateHistory.of('full'), userEvent: 'sync' })
     },
   }))
 

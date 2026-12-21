@@ -21,6 +21,8 @@ interface SceneState {
   /** The last picture without errors, which may be older than the code. */
   picture: Picture | null
   problems: Problem[]
+  /** The code that the problems are complete for; null while it is still being run. */
+  checkedCode: string | null
 }
 
 /**
@@ -28,7 +30,11 @@ interface SceneState {
  * numbers the live runs of the same code, and null draws the code only once.
  */
 export function useScene({ code, isTyped }: Source, attempt: number | null) {
-  const [state, setState] = useState<SceneState>({ picture: null, problems: [] })
+  const [state, setState] = useState<SceneState>({
+    picture: null,
+    problems: [],
+    checkedCode: null,
+  })
   const sandbox = useRef<Sandbox>(null)
 
   useEffect(() => {
@@ -91,13 +97,22 @@ export function useScene({ code, isTyped }: Source, attempt: number | null) {
         attempt === null ? undefined : onMessage,
       )
       if (outdated) return
-      setState((last) => ({ picture: picture ?? last.picture, problems }))
+      setState((last) => ({
+        picture: picture ?? last.picture,
+        problems,
+        checkedCode: needsIcons ? null : code,
+      }))
       if (!needsIcons) return
 
       try {
         await icons.load()
       } catch {
-        if (!outdated) setState((last) => ({ ...last, problems: [...problems, ICONS_NOT_LOADED] }))
+        if (!outdated)
+          setState((last) => ({
+            ...last,
+            problems: [...problems, ICONS_NOT_LOADED],
+            checkedCode: code,
+          }))
         return
       }
       if (!outdated) await update()
