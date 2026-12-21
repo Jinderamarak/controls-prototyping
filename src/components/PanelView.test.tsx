@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test } from 'vitest'
 import { buildScene } from '../scene/buildScene.ts'
-import type { Placement } from '../source/linkCalls.ts'
+import type { CallLink } from '../source/linkCalls.ts'
 import { PanelView } from './PanelView.tsx'
 
 test('draws parts in creation order, controls around their centre', () => {
@@ -13,12 +13,18 @@ test('draws parts in creation order, controls around their centre', () => {
     ],
     () => true,
   )
-  const placements: Placement[] = [
-    { locked: true, reason: 'test' },
-    { locked: true, reason: 'test' },
-  ]
+  const locked: CallLink = { locked: true, reason: 'test' }
   const html = renderToStaticMarkup(
-    <PanelView picture={{ scene: scene!, placements, code: '' }} editable onEdit={() => true} />,
+    <PanelView
+      picture={{ scene: scene!, links: [locked, locked, locked], code: '' }}
+      editable
+      selected={null}
+      unit="mm"
+      grid={1}
+      onSelect={() => {}}
+      onChange={() => true}
+      onDelete={() => {}}
+    />,
   )
 
   expect(html).toContain('viewBox="-5 -5 110 60"')

@@ -109,7 +109,7 @@ This is the riskiest part, so it gets a prototype early.
 1. **Code to panel:** code editor, isolated runner, units, enclosure and parts drawn to scale
 2. **Code round trip:** drag a part and have its values rewritten; locked parts
 3. **Display:** pixel grid, colour presets, text, shapes and icons
-4. **Editor comfort:** side panel, add/resize/delete, snapping, align, autosave, export/import. *MVP complete*
+4. **Editor comfort:** side panel, add/resize/delete, snapping, align, zoom, code completion, autosave, export/import. *MVP complete*
 5. **Interactions:** click buttons, turn encoders with the scroll wheel or by dragging, events, timers, state
 6. **3D preview:** view-only, generated from the same scene
 

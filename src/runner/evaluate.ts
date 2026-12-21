@@ -2,15 +2,15 @@ import type { IconLibrary } from '../icons/iconLibrary.ts'
 import { buildScene } from '../scene/buildScene.ts'
 import { isCssColor } from '../scene/isCssColor.ts'
 import type { Problem, Scene } from '../scene/types.ts'
-import { linkCalls, type Placement } from '../source/linkCalls.ts'
+import { linkCalls, type CallLink } from '../source/linkCalls.ts'
 import { checkSyntax } from './checkSyntax.ts'
 import type { Sandbox } from './sandbox.ts'
 
 export interface Picture {
   scene: Scene
-  /** One for each part of the scene, in the same order. */
-  placements: Placement[]
-  /** The code it was made from, which the placements refer to. */
+  /** By `callIndex` of the enclosure and the parts. */
+  links: CallLink[]
+  /** The code it was made from, which the links refer to. */
   code: string
 }
 
@@ -48,9 +48,8 @@ export async function evaluate(
   if (drawError) problems.push({ severity: 'error', ...drawError })
   if (!scene || problems.some(({ severity }) => severity === 'error')) return failed(problems)
 
-  const links = linkCalls(code, calls)
   return {
-    picture: { scene, placements: scene.parts.map((part) => links[part.callIndex]), code },
+    picture: { scene, links: linkCalls(code, calls), code },
     problems,
     needsIcons: missingIcons.length > 0 && !icons.isLoaded,
   }

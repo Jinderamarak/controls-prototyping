@@ -19,7 +19,7 @@ test('fills in defaults and converts lengths', () => {
 
   expect(problems).toEqual([])
   expect(scene).toEqual({
-    enclosure: { width: 90, height: 50, radius: 0, color: '#222' },
+    enclosure: { callIndex: 0, width: 90, height: 50, radius: 0, color: '#222' },
     parts: [
       {
         callIndex: 1,

@@ -1,18 +1,53 @@
-import { parse, type CallExpression, type Expression, type Node } from 'acorn'
+import type { CallExpression, Expression, Node, ObjectExpression } from 'acorn'
 import type { SceneCall, SourcePosition } from '../scene/types.ts'
-import { readLengthLiteral, type LengthLiteral } from './lengthLiteral.ts'
+import { parseProject, walk } from './parse.ts'
 
-/** Whether the view can move what a call created, and where its position is written. */
-export type Placement =
-  { locked: false; x: LengthLiteral; y: LengthLiteral } | { locked: true; reason: string }
+/** One entry of the object given to a call. */
+export interface PropertyLink {
+  /** Null when only running the code tells the name: a spread or a computed name. */
+  name: string | null
+  from: number
+  to: number
+  valueFrom: number
+  valueTo: number
+  /** The source text of the value. */
+  text: string
+  /** What the text says, or undefined when it is not made of plain values only. */
+  value: unknown
+}
+
+export interface EditableCall {
+  locked: false
+  /** Range of the call in the code. */
+  from: number
+  to: number
+  /** Just after the `{` of its object. */
+  objectStart: number
+  properties: PropertyLink[]
+  /** The values the call had when it ran. */
+  recorded: Record<string, unknown>
+}
+
+/** A call that the view cannot change, and why. */
+export interface LockedCall {
+  locked: true
+  reason: string
+  /** Missing when the call was not found. */
+  from?: number
+  to?: number
+}
+
+export type CallLink = EditableCall | LockedCall
 
 /**
- * Finds each recorded call in the code. The result has one placement per call, in the same order.
- * The code must be free of syntax errors.
+ * Finds each recorded call in the code. The result has one link per call, in the same order. The
+ * code must be free of syntax errors.
  */
-export function linkCalls(code: string, calls: readonly SceneCall[]): Placement[] {
-  const program = parse(code, { ecmaVersion: 'latest', sourceType: 'module', locations: true })
-  const expressions = findCallExpressions(program)
+export function linkCalls(code: string, calls: readonly SceneCall[]): CallLink[] {
+  const expressions: CallExpression[] = []
+  walk(parseProject(code), (node) => {
+    if (node.type === 'CallExpression') expressions.push(node as CallExpression)
+  })
   const nodes = calls.map(({ position }) => position && findCallAt(expressions, position))
 
   const runs = new Map<CallExpression, number>()
@@ -23,29 +58,52 @@ export function linkCalls(code: string, calls: readonly SceneCall[]): Placement[
   return calls.map((call, index) => {
     const node = nodes[index]
     if (!node) return { locked: true, reason: 'its call was not found' }
-    if (runs.get(node)! > 1) return { locked: true, reason: 'its call runs more than once' }
-    const x = findLength(code, node, call, 'x')
-    const y = findLength(code, node, call, 'y')
-    if (!x || !y) return { locked: true, reason: 'its position is not a plain value' }
-    return { locked: false, x, y }
+    const range = { from: node.start, to: node.end }
+    if (runs.get(node)! > 1) {
+      return { locked: true, reason: 'its call runs more than once', ...range }
+    }
+    const [argument] = node.arguments
+    if (argument?.type !== 'ObjectExpression' || !isRecord(call.props)) {
+      return { locked: true, reason: 'its properties are not written in the call', ...range }
+    }
+    return {
+      locked: false,
+      ...range,
+      objectStart: argument.start + 1,
+      properties: argument.properties.map((property) => linkProperty(code, property)),
+      recorded: call.props,
+    }
   })
 }
 
-function findCallExpressions(root: Node): CallExpression[] {
-  const found: CallExpression[] = []
-  const visit = (value: unknown) => {
-    if (Array.isArray(value)) value.forEach(visit)
-    else if (isNode(value)) {
-      if (value.type === 'CallExpression') found.push(value as CallExpression)
-      Object.values(value).forEach(visit)
+export type PropertyState =
+  | { state: 'plain'; property: PropertyLink }
+  /** Not written, but can be added. */
+  | { state: 'missing' }
+  | { state: 'locked' }
+
+/** Tells whether a property of the call can be changed. */
+export function findProperty(link: EditableCall, name: string): PropertyState {
+  // Searched from the end, because the last one written wins.
+  for (const property of link.properties.toReversed()) {
+    if (property.name === null) {
+      // It may set this property, and it did if the property is not written before it.
+      return Object.hasOwn(link.recorded, name) || isWritten(link, name)
+        ? { state: 'locked' }
+        : { state: 'missing' }
     }
+    if (property.name !== name) continue
+    // The recorded value comes from the sandbox. If it differs, this is not the right place.
+    const isSame = JSON.stringify(property.value) === JSON.stringify(link.recorded[name])
+    return property.value !== undefined && isSame
+      ? { state: 'plain', property }
+      : { state: 'locked' }
   }
-  visit(root)
-  return found
+  return { state: 'missing' }
 }
 
-function isNode(value: unknown): value is Node {
-  return typeof value === 'object' && value !== null && 'type' in value && 'start' in value
+function isWritten(link: EditableCall, name: string): boolean {
+  return link.properties.some((property) => property.name === name)
 }
 
 /**
@@ -73,46 +131,57 @@ function length(node: Node): number {
   return node.end - node.start
 }
 
-/** The property's value in the call's object, if it is a plain string or number. */
-function findLength(
-  code: string,
-  node: CallExpression,
-  call: SceneCall,
-  name: string,
-): LengthLiteral | null {
-  const [argument] = node.arguments
-  if (argument?.type !== 'ObjectExpression') return null
+type ObjectEntry = ObjectExpression['properties'][number]
 
-  // Searched from the end, because the last one written wins.
-  for (const property of argument.properties.toReversed()) {
-    // Either may set the property under a name that only running the code tells.
-    if (property.type === 'SpreadElement' || property.computed) return null
-    const key = property.key.type === 'Identifier' ? property.key.name : literalValue(property.key)
-    if (key !== name) continue
-
-    const { value } = property
-    const written = literalValue(value)
-    // The recorded value comes from the sandbox. If it differs, this is not the right place.
-    if (
-      written === undefined ||
-      written !== (call.props as Record<string, unknown> | null)?.[name]
-    ) {
-      return null
-    }
-    return readLengthLiteral(code.slice(value.start, value.end), written, value.start)
+function linkProperty(code: string, property: ObjectEntry): PropertyLink {
+  const { start: from, end: to } = property
+  if (property.type === 'SpreadElement') {
+    return { name: null, from, to, valueFrom: from, valueTo: to, text: '', value: undefined }
   }
-  return null
+  const { key, value, computed, shorthand, kind, method } = property
+  const keyName = key.type === 'Identifier' ? key.name : plainValue(key)
+  const isPlain = !shorthand && !method && kind === 'init'
+  return {
+    name: computed ? null : String(keyName),
+    from,
+    to,
+    valueFrom: value.start,
+    valueTo: value.end,
+    text: code.slice(value.start, value.end),
+    value: isPlain ? plainValue(value) : undefined,
+  }
 }
 
-function literalValue(node: Expression): unknown {
-  if (node.type === 'Literal') return node.value
-  if (
-    node.type === 'UnaryExpression' &&
-    node.operator === '-' &&
-    node.argument.type === 'Literal' &&
-    typeof node.argument.value === 'number'
-  ) {
-    return -node.argument.value
+/** The value of a string, number or boolean, or of an array or object of them. */
+function plainValue(node: Node): unknown {
+  const expression = node as Expression
+  switch (expression.type) {
+    case 'Literal':
+      return ['string', 'number', 'boolean'].includes(typeof expression.value)
+        ? expression.value
+        : undefined
+    case 'UnaryExpression': {
+      const value = plainValue(expression.argument)
+      return expression.operator === '-' && typeof value === 'number' ? -value : undefined
+    }
+    case 'ArrayExpression': {
+      const items = expression.elements.map((item) => (item ? plainValue(item) : undefined))
+      return items.includes(undefined) ? undefined : items
+    }
+    case 'ObjectExpression': {
+      const entries: [string, unknown][] = []
+      for (const property of expression.properties) {
+        const { name, value } = linkProperty('', property)
+        if (name === null || value === undefined) return undefined
+        entries.push([name, value])
+      }
+      return Object.fromEntries(entries)
+    }
+    default:
+      return undefined
   }
-  return undefined
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

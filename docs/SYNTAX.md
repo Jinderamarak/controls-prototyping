@@ -197,6 +197,10 @@ A part can be dragged when:
 
 Every other property follows the same rule on its own: a button with a calculated `size` can be moved but not resized. Setting a property that is not written yet adds it to the call.
 
+Deleting a part removes its statement, together with statements that only use its variable, such as `main.draw(...)`. When the variable is used anywhere else, the part has to be deleted in the code.
+
+A part added in the view goes after the last part in the file, so before the drawing code.
+
 ```js
 // Can be dragged and resized
 scene.button({ x: "50mm", y: "15mm", size: "8mm" });

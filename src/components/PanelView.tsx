@@ -1,135 +1,294 @@
-import { useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react'
 import type { Picture } from '../runner/evaluate.ts'
-import type { Button, Display, Encoder, Part } from '../scene/types.ts'
-import type { TextEdit } from '../source/lengthLiteral.ts'
-import { pixelsToPath } from './pixelsToPath.ts'
-import { usePartDrag } from './usePartDrag.ts'
+import { boxOf, type Box } from '../scene/geometry.ts'
+import type { Enclosure, Part } from '../scene/types.ts'
+import { toUnit, type Unit } from '../scene/units.ts'
+import type { PropertyChanges } from '../source/edits.ts'
+import {
+  canMove,
+  getHandles,
+  getLink,
+  getTarget,
+  lockReason,
+  movePart,
+  type Handle,
+  type Item,
+} from '../view/item.ts'
+import type { Guides } from '../view/snap.ts'
+import { PartView } from './PartView.tsx'
+import { Rulers } from './Rulers.tsx'
+import { useItemDrag } from './useItemDrag.ts'
+import { useViewport } from './useViewport.ts'
+
+/** How far an arrow key moves without a grid, in millimetres. */
+const NUDGE = 0.1
+
+const ARROWS: Record<string, { x: number; y: number }> = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+}
 
 interface PanelViewProps {
   picture: Picture
   /** False while the picture is older than the code. */
   editable: boolean
-  onEdit: (edits: TextEdit[]) => boolean
+  selected: Item | null
+  unit: Unit
+  grid: number
+  onSelect: (item: Item | null) => void
+  onChange: (item: Item, changes: PropertyChanges) => boolean
+  onDelete: (item: Item) => void
 }
 
-/** The front of the enclosure, drawn in millimetres and scaled to fit. */
-export function PanelView({ picture, editable, onEdit }: PanelViewProps) {
+/** The front of the enclosure, drawn in millimetres. */
+export function PanelView(props: PanelViewProps) {
+  const { picture, editable, selected, unit, grid, onSelect, onChange, onDelete } = props
   const svg = useRef<SVGSVGElement>(null)
-  const { drag, handlers } = usePartDrag({ svg, picture, editable, onEdit })
+  const { scene } = picture
+  const viewport = useViewport(svg, scene.enclosure)
+  const { view, size } = viewport
+  const scale = view?.scale ?? 1
+  const drag = useItemDrag({ picture, editable, scale, unit, grid, onChange })
+  /** Movement by the arrow keys that is not in the code yet. */
+  const nudge = useRef({ x: 0, y: 0 })
   const [hovered, setHovered] = useState<number | null>(null)
 
-  const { scene, placements } = picture
-  const { enclosure, parts } = scene
-  const margin = Math.max(enclosure.width, enclosure.height) * 0.05
-  const viewBox = [
-    -margin,
-    -margin,
-    enclosure.width + 2 * margin,
-    enclosure.height + 2 * margin,
-  ].join(' ')
+  /** The item as it looks now, also while it is being changed. */
+  const targetOf = (item: Item) =>
+    drag.item === item && drag.draft ? drag.draft.target : getTarget(picture, item)
+  const enclosure = targetOf('enclosure') as Enclosure
 
+  const margin = Math.max(scene.enclosure.width, scene.enclosure.height) * 0.05
+  const viewBox =
+    view && size
+      ? [view.left, view.top, size.width / view.scale, size.height / view.scale]
+      : // Before the size is known.
+        [-margin, -margin, scene.enclosure.width + 2 * margin, scene.enclosure.height + 2 * margin]
+
+  function onPointerDown(event: PointerEvent<SVGSVGElement>) {
+    if (!event.isPrimary || (event.button !== 0 && event.button !== 1)) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const target = event.target as Element
+    const handle = target.closest<SVGElement>('[data-handle]')?.dataset.handle
+    const index = target.closest<SVGElement>('[data-index]')?.dataset.index
+    if (event.button === 1) viewport.beginPan(event)
+    else if (handle && selected !== null) drag.begin(event, selected, handle as Handle)
+    else if (index !== undefined) {
+      const item = Number(index)
+      onSelect(item)
+      if (canMove(getLink(picture, item))) drag.begin(event, item)
+    } else {
+      viewport.beginPan(event)
+    }
+  }
+
+  function onPointerUp(event: PointerEvent<SVGSVGElement>) {
+    drag.onPointerUp(event)
+    if (!viewport.endPan(event) || event.button !== 0) return
+    // The capture hides what is under the pointer.
+    const under = document.elementFromPoint(event.clientX, event.clientY)
+    onSelect(under?.closest('[data-enclosure]') ? 'enclosure' : null)
+  }
+
+  const applyNudge = () => {
+    const delta = nudge.current
+    nudge.current = { x: 0, y: 0 }
+    if (typeof selected !== 'number' || (delta.x === 0 && delta.y === 0)) return
+    if (!canMove(getLink(picture, selected))) return
+    const draft = movePart(picture, selected, delta, unit, { grid: 0, tolerance: 0 })
+    if (draft) onChange(selected, draft.changes)
+  }
+  const applyLateNudge = useEffectEvent(applyNudge)
+
+  // Keys that came while the last change was being drawn.
+  useEffect(() => {
+    if (editable) applyLateNudge()
+  }, [picture, editable])
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (selected === null || drag.isDragging || event.ctrlKey || event.metaKey) return
+    const arrow = ARROWS[event.key]
+    if (event.key === 'Escape') onSelect(null)
+    else if (event.key === 'Delete' || event.key === 'Backspace') onDelete(selected)
+    else if (arrow && selected !== 'enclosure') {
+      const distance = (grid || NUDGE) * (event.shiftKey ? 10 : 1)
+      const { x, y } = nudge.current
+      nudge.current = { x: x + arrow.x * distance, y: y + arrow.y * distance }
+      if (editable) applyNudge()
+    } else return
+    event.preventDefault()
+  }
+
+  const description = describe()
+  const outlined = selected === null ? null : targetOf(selected)
   return (
     <>
-      <svg ref={svg} className="panel" viewBox={viewBox} role="img" aria-label="Front view">
-        <rect
-          className="outline"
-          width={enclosure.width}
-          height={enclosure.height}
-          rx={enclosure.radius}
-          fill={enclosure.color}
-        />
-        {parts.map((part, index) => {
-          const moved = drag?.index === index ? { ...part, x: drag.x.mm, y: drag.y.mm } : part
-          return (
+      <div className="stage">
+        <svg
+          ref={svg}
+          className="panel"
+          viewBox={viewBox.join(' ')}
+          tabIndex={0}
+          role="application"
+          aria-label="Front view"
+          onPointerDown={onPointerDown}
+          onPointerMove={(event) => {
+            drag.onPointerMove(event)
+            viewport.onPointerMove(event)
+          }}
+          onPointerUp={onPointerUp}
+          onPointerCancel={(event) => {
+            drag.onPointerCancel(event)
+            viewport.endPan(event)
+          }}
+          // The middle button would start automatic scrolling.
+          onMouseDown={(event) => event.button === 1 && event.preventDefault()}
+          onKeyDown={onKeyDown}
+        >
+          <rect
+            className="outline"
+            data-enclosure
+            width={enclosure.width}
+            height={enclosure.height}
+            rx={enclosure.radius}
+            fill={enclosure.color}
+          />
+          {scene.parts.map((part, index) => (
             <g
               key={index}
               data-part={part.kind}
-              data-locked={placements[index].locked}
-              data-dragging={drag?.index === index && !drag.released}
+              data-index={index}
+              data-locked={!canMove(getLink(picture, index))}
+              data-dragging={drag.isDragging && drag.item === index}
               onPointerEnter={() => setHovered(index)}
               onPointerLeave={() => setHovered(null)}
-              {...handlers(index)}
             >
-              <PartView part={moved} />
+              <PartView part={targetOf(index) as Part} />
             </g>
-          )
-        })}
-      </svg>
-      <p className="status">{describe()}</p>
+          ))}
+          {drag.draft?.guides && <GuideLines guides={drag.draft.guides} enclosure={enclosure} />}
+          {outlined && selected !== null && (
+            <Selection
+              box={frameOf(outlined)}
+              corner={cornerOf(outlined)}
+              handles={editable || drag.item !== null ? getHandles(picture, selected) : []}
+              scale={scale}
+            />
+          )}
+        </svg>
+        {view && size && <Rulers view={view} size={size} unit={unit} />}
+      </div>
+      <footer className="status">
+        <span className="description" title={description}>
+          {description}
+        </span>
+        <span className="zoom">
+          <button type="button" aria-label="Zoom out" onClick={viewport.zoomOut}>
+            −
+          </button>
+          <button type="button" aria-label="Zoom in" onClick={viewport.zoomIn}>
+            +
+          </button>
+          <button type="button" disabled={viewport.isFitted} onClick={viewport.fit}>
+            Fit
+          </button>
+        </span>
+      </footer>
     </>
   )
 
-  function describe() {
-    const index = drag?.index ?? hovered
-    const part = index === null ? undefined : parts[index]
-    if (index === null || !part) return 'Drag a part to move it'
-    const placement = placements[index]
-    if (placement.locked) return `${part.kind}: edited in code, because ${placement.reason}`
-    const { x, y } = drag ?? placement
-    return `${part.kind}: x ${x.text}, y ${y.text}`
+  function describe(): string {
+    const item = drag.item ?? hovered ?? selected
+    const target = item === null ? undefined : targetOf(item)
+    if (item === null || !target) return 'Drag parts to move them, drag the background to pan'
+    const link = getLink(picture, item)
+    const format = (mm: number) => String(toUnit(mm, unit))
+    if (!('kind' in target)) {
+      return `enclosure: ${format(target.width)} × ${format(target.height)} ${unit}`
+    }
+    const { width, height } = boxOf(target)
+    const isRound = target.kind !== 'display' && target.shape.type === 'round'
+    const dimensions = isRound ? `⌀ ${format(width)}` : `${format(width)} × ${format(height)}`
+    const text = `${target.kind}: x ${format(target.x)}, y ${format(target.y)}, ${dimensions} ${unit}`
+    return canMove(link) ? text : `${text}; edited in code, because ${lockReason(link)}`
   }
 }
 
-function PartView({ part }: { part: Part }) {
-  return part.kind === 'display' ? <DisplayView display={part} /> : <ControlView control={part} />
+/** What the selection surrounds; a display with its bezel. */
+function frameOf(target: Part | Enclosure): Box {
+  if (!('kind' in target)) return { left: 0, top: 0, ...target }
+  const box = boxOf(target)
+  const bezel = target.kind === 'display' ? target.bezel : 0
+  return {
+    left: box.left - bezel,
+    top: box.top - bezel,
+    width: box.width + 2 * bezel,
+    height: box.height + 2 * bezel,
+  }
 }
 
-function DisplayView({ display }: { display: Display }) {
-  const { x, y, width, height, bezel, colors, pixels, resolution } = display
-  const [columns] = resolution
-  const lit = useMemo(() => pixels && pixelsToPath(pixels, columns), [pixels, columns])
+/** Where the corner handle is; the size of a display does not include its bezel. */
+function cornerOf(target: Part | Enclosure) {
+  const { left, top, width, height } =
+    'kind' in target ? boxOf(target) : { left: 0, top: 0, ...target }
+  return { x: left + width, y: top + height }
+}
+
+interface SelectionProps {
+  box: Box
+  corner: { x: number; y: number }
+  handles: Handle[]
+  scale: number
+}
+
+function Selection({ box, corner, handles, scale }: SelectionProps) {
+  const { left, top, width, height } = box
+  const positions: Record<Handle, { x: number; y: number }> = {
+    right: { x: left + width, y: top + height / 2 },
+    bottom: { x: left + width / 2, y: top + height },
+    corner,
+  }
+  // The same size on the screen at any zoom, with a larger area to grab.
+  const visible = 8 / scale
+  const area = 18 / scale
   return (
     <>
-      {bezel > 0 && (
-        <rect
-          className="outline"
-          x={x - bezel}
-          y={y - bezel}
-          width={width + 2 * bezel}
-          height={height + 2 * bezel}
-          fill="#0b0b0b"
-        />
-      )}
-      <rect className="outline" x={x} y={y} width={width} height={height} fill={colors.bg} />
-      {lit && (
-        <path
-          d={lit}
-          fill={colors.fg}
-          transform={`translate(${x} ${y}) scale(${width / columns})`}
-        />
-      )}
+      <rect className="selection" x={left} y={top} width={width} height={height} />
+      {handles.map((handle) => (
+        <g
+          key={handle}
+          data-handle={handle}
+          transform={`translate(${positions[handle].x} ${positions[handle].y})`}
+        >
+          <rect x={-area / 2} y={-area / 2} width={area} height={area} fill="transparent" />
+          <rect
+            className="handle"
+            x={-visible / 2}
+            y={-visible / 2}
+            width={visible}
+            height={visible}
+          />
+        </g>
+      ))}
     </>
   )
 }
 
-function ControlView({ control }: { control: Button | Encoder }) {
-  const { kind, x, y, shape, color } = control
-  const width = shape.type === 'round' ? shape.size : shape.width
-  const height = shape.type === 'round' ? shape.size : shape.height
-  return (
-    <g transform={`translate(${x} ${y})`}>
-      <rect
-        className="outline"
-        x={-width / 2}
-        y={-height / 2}
-        width={width}
-        height={height}
-        rx={shape.type === 'round' ? shape.size / 2 : shape.radius}
-        fill={color}
-      />
-      {kind === 'encoder' && <EncoderMark width={width} height={height} />}
-    </g>
-  )
-}
-
-/** The pointer line that tells a knob from a button; two tones keep it visible on any colour. */
-function EncoderMark({ width, height }: { width: number; height: number }) {
-  const thickness = Math.min(width, height) * 0.07
-  const line = { y1: -height * 0.42, y2: -height * 0.2, strokeLinecap: 'round' } as const
+function GuideLines({ guides, enclosure }: { guides: Guides; enclosure: Enclosure }) {
+  const { x, y } = guides
   return (
     <>
-      <line {...line} stroke="#000" strokeOpacity={0.45} strokeWidth={thickness * 2} />
-      <line {...line} stroke="#fff" strokeWidth={thickness} />
+      {x !== undefined && <line className="guide" x1={x} x2={x} y1={0} y2={enclosure.height} />}
+      {y !== undefined && <line className="guide" x1={0} x2={enclosure.width} y1={y} y2={y} />}
     </>
   )
 }

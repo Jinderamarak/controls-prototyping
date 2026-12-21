@@ -1,4 +1,6 @@
+import { boxOf } from './geometry.ts'
 import { COLOR_PRESETS, PANEL_PRESETS } from './presets.ts'
+import { PROPERTIES } from './schema.ts'
 import { suggest } from './suggest.ts'
 import type {
   Display,
@@ -13,8 +15,6 @@ import type {
 import { parseLength } from './units.ts'
 
 type IsColor = (value: string) => boolean
-
-const CONTROL_PROPS = ['x', 'y', 'shape', 'size', 'width', 'height', 'radius', 'color']
 
 /** Also in worker.js. */
 const MAX_RESOLUTION = 2048
@@ -39,14 +39,14 @@ export function buildScene(
     switch (call.method) {
       case 'enclosure':
         if (++enclosures > 1) props.error('Only one enclosure is allowed per file')
-        else enclosure = readEnclosure(props)
+        else enclosure = { callIndex, ...readEnclosure(props) }
         break
       case 'display':
         placed.push({ part: { callIndex, ...readDisplay(props) }, call })
         break
       case 'button':
         placed.push({
-          part: { callIndex, kind: 'button', ...readControl(props, CONTROL_PROPS) },
+          part: { callIndex, kind: 'button', ...readControl(props, PROPERTIES.button) },
           call,
         })
         break
@@ -55,7 +55,7 @@ export function buildScene(
           part: {
             callIndex,
             kind: 'encoder',
-            ...readControl(props, [...CONTROL_PROPS, 'steps']),
+            ...readControl(props, PROPERTIES.encoder),
             steps: props.steps(),
           },
           call,
@@ -88,8 +88,8 @@ export function buildScene(
   return { scene: { enclosure, parts: placed.map(({ part }) => part) }, problems }
 }
 
-function readEnclosure(props: Props): Enclosure {
-  props.allow(['width', 'height', 'radius', 'color'])
+function readEnclosure(props: Props) {
+  props.allow(PROPERTIES.enclosure)
   const width = props.length('width', { min: 'positive' })
   const height = props.length('height', { min: 'positive' })
   return {
@@ -101,7 +101,7 @@ function readEnclosure(props: Props): Enclosure {
 }
 
 function readDisplay(props: Props): Display {
-  props.allow(['x', 'y', 'preset', 'diagonal', 'resolution', 'colors', 'bezel'])
+  props.allow(PROPERTIES.display)
   const preset = props.preset()
   const diagonal = props.length('diagonal', { min: 'positive', fallback: preset?.diagonal })
   const resolution = props.resolution(preset?.resolution)
@@ -151,23 +151,13 @@ function cornerRadius(props: Props, width: number, height: number): number {
 }
 
 function reachesOutside(part: Part, enclosure: Enclosure): boolean {
-  let left: number, top: number, width: number, height: number
-  if (part.kind === 'display') {
-    left = part.x - part.bezel
-    top = part.y - part.bezel
-    width = part.width + 2 * part.bezel
-    height = part.height + 2 * part.bezel
-  } else {
-    width = part.shape.type === 'round' ? part.shape.size : part.shape.width
-    height = part.shape.type === 'round' ? part.shape.size : part.shape.height
-    left = part.x - width / 2
-    top = part.y - height / 2
-  }
+  const box = boxOf(part)
+  const bezel = part.kind === 'display' ? part.bezel : 0
   return (
-    left < -EPSILON ||
-    top < -EPSILON ||
-    left + width > enclosure.width + EPSILON ||
-    top + height > enclosure.height + EPSILON
+    box.left - bezel < -EPSILON ||
+    box.top - bezel < -EPSILON ||
+    box.left + box.width + bezel > enclosure.width + EPSILON ||
+    box.top + box.height + bezel > enclosure.height + EPSILON
   )
 }
 

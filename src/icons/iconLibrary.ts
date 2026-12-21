@@ -8,11 +8,12 @@ type IconPaths = Record<string, string>
 /** Draws path data to one byte (0 or 1) per pixel. */
 type Rasterize = (path: string, size: number) => Uint8Array
 
-/** The Material Design Icons that were used so far, as bitmaps. */
+/** The Material Design Icons; the ones used so far also as bitmaps. */
 export class IconLibrary {
   /** By `name@size`. */
   readonly bitmaps = new Map<string, Uint8Array>()
   private paths: IconPaths | null = null
+  private knownNames: string[] | null = null
   private readonly importPaths: () => Promise<IconPaths>
   private readonly rasterize: Rasterize
 
@@ -31,6 +32,17 @@ export class IconLibrary {
   /** All icons come in one file of a few megabytes, so it is only loaded when a project has any. */
   async load() {
     this.paths ??= await this.importPaths()
+  }
+
+  /** All names, once loaded. */
+  get names(): string[] {
+    this.knownNames ??=
+      this.paths &&
+      Object.keys(this.paths)
+        .map((name) => `mdi:${toIconName(name)}`)
+        // The way back from an export name is a guess, so a wrong one is left out.
+        .filter((name) => this.findPath(name))
+    return this.knownNames ?? []
   }
 
   /** Makes bitmaps for the icons that exist and returns whether there were any. */
@@ -63,10 +75,8 @@ export class IconLibrary {
   }
 
   private hint(name: string): string {
-    const known = Object.keys(this.paths ?? {}).map(toIconName)
-    const match = suggest(name.replace(/^mdi:/, ''), known)
-    // The way back from an export name is a guess, so a wrong one is not passed on.
-    if (match && this.findPath(`mdi:${match}`)) return `; did you mean "mdi:${match}"?`
+    const match = suggest(name.startsWith('mdi:') ? name : `mdi:${name}`, this.names)
+    if (match) return `; did you mean "${match}"?`
     return name.startsWith('mdi:') ? '' : '; names look like "mdi:thermometer"'
   }
 }
@@ -104,3 +114,6 @@ function rasterizeOnCanvas(path: string, size: number): Uint8Array {
     data[index * 4 + 3] >= 128 ? 1 : 0,
   )
 }
+
+/** The one library of the app, because loading it is expensive. */
+export const icons = new IconLibrary()

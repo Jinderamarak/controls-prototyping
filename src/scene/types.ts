@@ -27,7 +27,12 @@ export interface Scene {
   parts: Part[]
 }
 
-export interface Enclosure {
+/** Which of the recorded calls created it. */
+interface Created {
+  callIndex: number
+}
+
+export interface Enclosure extends Created {
   width: number
   height: number
   radius: number
@@ -73,7 +78,4 @@ export interface Encoder extends Control {
   steps: number
 }
 
-export type Part = (Display | Button | Encoder) & {
-  /** Which of the recorded calls created it. */
-  callIndex: number
-}
+export type Part = (Display | Button | Encoder) & Created

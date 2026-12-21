@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { IconLibrary } from './icons/iconLibrary.ts'
+import { icons } from './icons/iconLibrary.ts'
 import { evaluate, type Picture } from './runner/evaluate.ts'
 import { createSandbox, type Sandbox } from './runner/sandbox.ts'
 import type { Problem } from './scene/types.ts'
@@ -8,7 +8,11 @@ const TYPING_PAUSE_MS = 150
 
 const ICONS_NOT_LOADED: Problem = { severity: 'warning', message: 'The icons could not be loaded' }
 
-const icons = new IconLibrary()
+export interface Source {
+  code: string
+  /** Changes made in the view are run at once, and typing after a pause. */
+  isTyped: boolean
+}
 
 interface SceneState {
   /** The last picture without errors, which may be older than the code. */
@@ -16,8 +20,8 @@ interface SceneState {
   problems: Problem[]
 }
 
-/** Runs the code whenever it changes and typing pauses. */
-export function useScene(code: string): SceneState {
+/** Runs the code whenever it changes. */
+export function useScene({ code, isTyped }: Source): SceneState {
   const [state, setState] = useState<SceneState>({ picture: null, problems: [] })
   const sandbox = useRef<Sandbox>(null)
 
@@ -49,12 +53,12 @@ export function useScene(code: string): SceneState {
       if (!outdated) await update()
     }
 
-    const timer = setTimeout(update, TYPING_PAUSE_MS)
+    const timer = setTimeout(update, isTyped ? TYPING_PAUSE_MS : 0)
     return () => {
       outdated = true
       clearTimeout(timer)
     }
-  }, [code])
+  }, [code, isTyped])
 
   return state
 }
