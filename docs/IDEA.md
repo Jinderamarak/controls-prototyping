@@ -40,7 +40,8 @@ main.draw((d) => {
   d.text(34, 24, `${target}°C`, { font: "large" });
 });
 
-temp.onTurn((delta) => { target += delta; }); // from milestone 5
+temp.onTurn((delta) => { target += delta; });
+ok.onPress(() => { target = 21; });
 ```
 
 The language is described in [SYNTAX.md](SYNTAX.md). In short:
@@ -101,7 +102,7 @@ This is the riskiest part, so it gets a prototype early.
 - **Panel:** SVG in millimetre units. Parts can take an optional depth later for 3D.
 - **Display:** 1-bit framebuffer, drawn as an SVG path of its lit pixels, so it stays sharp when a pixel is not a whole number of screen pixels.
 - **Fonts and icons:** bitmap fonts in a few sizes, so text stays sharp; icons are turned from vector into 1-bit at the requested size and loaded on demand.
-- **Running code:** in a Web Worker that is stopped on timeout, so an endless loop cannot freeze the editor. A shared project file is somebody else's code, so it must be isolated from the page, saved projects and the network.
+- **Running code:** in a Web Worker that is stopped on timeout, so an endless loop cannot freeze the editor. A shared project file is somebody else's code, so it must be isolated from the page, saved projects and the network. In Try mode the worker stays alive between events and has to answer regular checks.
 - **Format version:** a comment at the top of the file (`// controls-sim v1`), so old files can be recognised.
 
 ## Milestones
@@ -110,7 +111,7 @@ This is the riskiest part, so it gets a prototype early.
 2. **Code round trip:** drag a part and have its values rewritten; locked parts
 3. **Display:** pixel grid, colour presets, text, shapes and icons
 4. **Editor comfort:** side panel, add/resize/delete, snapping, align, zoom, code completion, autosave, export/import. *MVP complete*
-5. **Interactions:** click buttons, turn encoders with the scroll wheel or by dragging, events, timers, state
+5. **Interactions:** Try mode, in which buttons can be clicked and encoders turned with the scroll wheel or by dragging; events, timers, state
 6. **3D preview:** view-only, generated from the same scene
 
 ## Open questions

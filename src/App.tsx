@@ -19,11 +19,14 @@ export function App() {
   const [settings, setSettings] = useState(loadSettings)
   const [selection, setSelection] = useState<Item | null>(null)
   const [notice, setNotice] = useState('')
+  /** Counts the runs in which the controls work; null while editing. */
+  const [attempt, setAttempt] = useState<number | null>(null)
+  const isTrying = attempt !== null
   /** Where the call of a part just added starts, until there is a picture with it. */
   const added = useRef<{ code: string; callFrom: number }>(null)
   const editor = useRef<CodeEditorHandle>(null)
 
-  const { picture, problems } = useScene(source)
+  const { picture, problems, sendEvent } = useScene(source, attempt)
   const isCurrent = picture?.code === source.code
   const hasErrors = problems.some(({ severity }) => severity === 'error')
   // The selected part may have been removed in the code.
@@ -116,6 +119,12 @@ export function App() {
         <Toolbar
           settings={settings}
           canAdd={picture !== null && !hasErrors}
+          isTrying={isTrying}
+          onTry={(next) => {
+            if (next !== isTrying) setAttempt(next ? 0 : null)
+            setNotice('')
+          }}
+          onRestart={() => setAttempt((last) => (last ?? 0) + 1)}
           onAdd={add}
           onSettings={(next: Settings) => {
             setSettings(next)
@@ -139,18 +148,21 @@ export function App() {
                 onSelect={select}
                 onChange={change}
                 onDelete={remove}
+                trial={isTrying ? { isStopped: hasErrors, onEvent: sendEvent } : null}
               />
             </div>
-            <SidePanel
-              key={shown}
-              picture={picture}
-              item={shown}
-              unit={settings.unit}
-              hasErrors={hasErrors}
-              onChange={(changes) => change(shown, changes)}
-              onReveal={() => reveal(shown)}
-              onDelete={() => remove(shown)}
-            />
+            {!isTrying && (
+              <SidePanel
+                key={shown}
+                picture={picture}
+                item={shown}
+                unit={settings.unit}
+                hasErrors={hasErrors}
+                onChange={(changes) => change(shown, changes)}
+                onReveal={() => reveal(shown)}
+                onDelete={() => remove(shown)}
+              />
+            )}
           </div>
         )}
       </section>

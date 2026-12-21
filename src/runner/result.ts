@@ -22,6 +22,17 @@ export type RunResult =
     }
   | ({ type: 'error' } & RunError)
 
+/** What a live run reports after its first result. */
+export type LiveMessage =
+  | {
+      type: 'update'
+      /** The displays that changed; the pixels are unchecked. */
+      displays: { callIndex: number; pixels: unknown }[]
+      /** Only those that were not reported before. */
+      missingIcons: MissingIcon[]
+    }
+  | ({ type: 'error' } & RunError)
+
 const MAX_ICON_SIZE = 512
 const MAX_ICONS = 500
 
@@ -41,18 +52,46 @@ export function readRunResult(data: unknown): RunResult {
           pixels,
           position: readPosition(position),
         })),
-        missingIcons: missingIcons.slice(0, MAX_ICONS).map(({ name, size, position }) => ({
-          name,
-          size,
-          position: readPosition(position),
-        })),
+        missingIcons: copyIcons(missingIcons),
         drawError: readError(data.drawError),
       }
     }
-    const error = readError(data)
-    if (type === 'error' && error) return { type, ...error }
   }
-  return { type: 'error', message: 'The code gave an unreadable result' }
+  return readErrorMessage(data)
+}
+
+/** Checks a later message of a live run in the same way; `applyUpdate` checks the pixels. */
+export function readLiveMessage(data: unknown): LiveMessage {
+  if (isObject(data)) {
+    const { type, displays, missingIcons } = data
+    if (
+      type === 'update' &&
+      isArrayOf(displays, isDisplayUpdate) &&
+      isArrayOf(missingIcons, isMissingIcon)
+    ) {
+      return {
+        type,
+        displays: displays.map(({ callIndex, pixels }) => ({ callIndex, pixels })),
+        missingIcons: copyIcons(missingIcons),
+      }
+    }
+  }
+  return readErrorMessage(data)
+}
+
+function readErrorMessage(data: unknown): { type: 'error' } & RunError {
+  const error = isObject(data) && data.type === 'error' ? readError(data) : undefined
+  return { type: 'error', ...(error ?? { message: 'The code gave an unreadable result' }) }
+}
+
+function copyIcons(icons: MissingIcon[]): MissingIcon[] {
+  return icons
+    .slice(0, MAX_ICONS)
+    .map(({ name, size, position }) => ({ name, size, position: readPosition(position) }))
+}
+
+function isDisplayUpdate(value: unknown): value is { callIndex: number; pixels: unknown } {
+  return isObject(value) && typeof value.callIndex === 'number'
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

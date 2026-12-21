@@ -23,7 +23,8 @@ main.draw((d) => {
   d.text(34, 24, `${target}°C`, { font: "large" });
 });
 
-temp.onTurn((delta) => { target += delta; }); // from milestone 5
+temp.onTurn((delta) => { target += delta; });
+ok.onPress(() => { target = 21; });
 ```
 
 ## File
@@ -128,7 +129,7 @@ scene.button({ x: "50mm", y: "15mm", shape: "rect", width: "12mm", height: "6mm"
 
 `display.draw(callback)` describes the whole screen. The callback gets a drawing object, `d` here.
 
-- It runs once the whole file has run, always on a cleared screen. Later it also runs after every event, so changing a variable is enough to update the screen.
+- It runs once the whole file has run, always on a cleared screen. In Try mode it also runs after [events](#events), so changing a variable is enough to update the screen.
 - One callback per display; a second `draw` on the same display is an error.
 - It must be synchronous. An icon that is still loading is left out, and the screen redraws when it arrives.
 
@@ -176,17 +177,31 @@ Icons are Material Design Icons, named as in ESPHome: `"mdi:thermometer"`.
 
 ## Events
 
-**Provisional until milestone 5.** Until then these calls are accepted but do nothing, so a file that uses them still opens.
+Events and timers work in the Try mode of the view. In Edit mode the file only runs once, to draw the panel.
 
 | Method | Called |
 |---|---|
 | `button.onPress(fn)`, `encoder.onPress(fn)` | When pushed down |
 | `button.onRelease(fn)`, `encoder.onRelease(fn)` | When let go |
 | `encoder.onTurn(fn)` | On turning; `fn` gets the number of steps, positive clockwise |
-| `scene.every(ms, fn)` | Repeatedly |
+| `scene.every(ms, fn)` | Repeatedly; `ms` is at least 1 |
 | `scene.after(ms, fn)` | Once |
 
-State is kept in ordinary variables. After each handler, every display redraws.
+- State is kept in ordinary variables. After each handler, every display redraws. When events come faster than the screen can show them, several share one redraw.
+- A control can have several handlers for the same event; they run in the order they were added.
+- Turning an encoder by several steps at once calls `fn` once, with the total.
+- Timers start when the file runs, and handlers may start more of them.
+- A handler may be async; the displays also redraw when it is done.
+- Parts and `draw` callbacks can only be made while the file itself runs, not in a handler.
+- Changing the code, Restart, and leaving Try mode all start again from the first line, so variables get their first values back.
+- An error in a handler, or one that does not finish, stops the run. The last picture stays visible, and Restart starts again.
+
+In Try mode:
+
+| Control | Mouse or finger |
+|---|---|
+| Button | Pressed for as long as it is held |
+| Encoder | Scroll over it (up is clockwise) or drag around its centre to turn; click to press; hold still for a moment, then drag, to turn it while pressed |
 
 ## What the view can edit
 

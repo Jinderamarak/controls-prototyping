@@ -4,8 +4,9 @@ import { boxOf } from '../scene/geometry.ts'
 import { pixelsToPath } from './pixelsToPath.ts'
 
 /** Draws one part in millimetres. */
-export function PartView({ part }: { part: Part }) {
-  return part.kind === 'display' ? <DisplayView display={part} /> : <ControlView control={part} />
+export function PartView({ part, angle = 0 }: { part: Part; angle?: number }) {
+  if (part.kind === 'display') return <DisplayView display={part} />
+  return <ControlView control={part} angle={angle} />
 }
 
 function DisplayView({ display }: { display: Display }) {
@@ -36,7 +37,13 @@ function DisplayView({ display }: { display: Display }) {
   )
 }
 
-function ControlView({ control }: { control: (Button | Encoder) & Part }) {
+interface ControlViewProps {
+  control: (Button | Encoder) & Part
+  /** How far an encoder is turned, in degrees clockwise. */
+  angle: number
+}
+
+function ControlView({ control, angle }: ControlViewProps) {
   const { kind, x, y, shape, color } = control
   const { width, height } = boxOf(control)
   return (
@@ -50,19 +57,19 @@ function ControlView({ control }: { control: (Button | Encoder) & Part }) {
         rx={shape.type === 'round' ? shape.size / 2 : shape.radius}
         fill={color}
       />
-      {kind === 'encoder' && <EncoderMark width={width} height={height} />}
+      {kind === 'encoder' && <EncoderMark size={Math.min(width, height)} angle={angle} />}
     </g>
   )
 }
 
 /** The pointer line that tells a knob from a button; two tones keep it visible on any colour. */
-function EncoderMark({ width, height }: { width: number; height: number }) {
-  const thickness = Math.min(width, height) * 0.07
-  const line = { y1: -height * 0.42, y2: -height * 0.2, strokeLinecap: 'round' } as const
+function EncoderMark({ size, angle }: { size: number; angle: number }) {
+  const thickness = size * 0.07
+  const line = { y1: -size * 0.42, y2: -size * 0.2, strokeLinecap: 'round' } as const
   return (
-    <>
+    <g transform={`rotate(${angle})`}>
       <line {...line} stroke="#000" strokeOpacity={0.45} strokeWidth={thickness * 2} />
       <line {...line} stroke="#fff" strokeWidth={thickness} />
-    </>
+    </g>
   )
 }

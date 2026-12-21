@@ -20,7 +20,7 @@ add(1); add(2);`
   })
 })
 
-test('accepts events without running them', () => {
+test('accepts events and timers', () => {
   const code = `
     const d = scene.display({}); d.draw(() => {});
     const b = scene.button({}); b.onPress(() => {}); b.onRelease(() => {});

@@ -12,8 +12,20 @@ import { fitView, panView, zoomView, type Size, type View } from '../view/viewpo
 const THRESHOLD = 3
 const BUTTON_ZOOM = 1.25
 
-/** Zooming with the wheel or buttons, and panning by dragging the background. */
-export function useViewport(svg: RefObject<SVGSVGElement | null>, enclosure: Size) {
+/** The vertical distance in pixels; some mice report lines instead. */
+export function wheelDistance({ deltaY, deltaMode }: WheelEvent): number {
+  return deltaY * (deltaMode === WheelEvent.DOM_DELTA_LINE ? 33 : 1)
+}
+
+/**
+ * Zooming with the wheel or buttons, and panning by dragging the background. `takeWheel` may use a
+ * wheel event for something else, and then returns true.
+ */
+export function useViewport(
+  svg: RefObject<SVGSVGElement | null>,
+  enclosure: Size,
+  takeWheel: (event: WheelEvent) => boolean,
+) {
   /** Null until measured. */
   const [size, setSize] = useState<Size | null>(null)
   /** Null while the view follows the size of the enclosure. */
@@ -36,12 +48,11 @@ export function useViewport(svg: RefObject<SVGSVGElement | null>, enclosure: Siz
 
   const onWheel = useEffectEvent((event: WheelEvent) => {
     event.preventDefault()
+    if (takeWheel(event)) return
     const { left, top } = svg.current!.getBoundingClientRect()
     const at = { x: event.clientX - left, y: event.clientY - top }
-    // Some mice report lines instead of pixels.
-    const distance = event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 33 : 1)
     // A pinch on a touchpad arrives as a wheel with Ctrl, in smaller steps.
-    const factor = Math.exp(-distance * (event.ctrlKey ? 0.01 : 0.002))
+    const factor = Math.exp(-wheelDistance(event) * (event.ctrlKey ? 0.01 : 0.002))
     change((last) => zoomView(last, factor, at))
   })
 

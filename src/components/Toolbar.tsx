@@ -17,13 +17,38 @@ const KINDS: PartKind[] = ['button', 'encoder', 'display']
 interface ToolbarProps {
   settings: Settings
   canAdd: boolean
+  isTrying: boolean
+  onTry: (isTrying: boolean) => void
+  onRestart: () => void
   onAdd: (kind: PartKind) => void
   onSettings: (settings: Settings) => void
 }
 
-export function Toolbar({ settings, canAdd, onAdd, onSettings }: ToolbarProps) {
+export function Toolbar(props: ToolbarProps) {
+  const { settings, canAdd, isTrying, onTry, onRestart, onAdd, onSettings } = props
+  const modes = (
+    <div className="modes" role="group" aria-label="Mode">
+      <button type="button" aria-pressed={!isTrying} onClick={() => onTry(false)}>
+        Edit
+      </button>
+      <button type="button" aria-pressed={isTrying} onClick={() => onTry(true)}>
+        Try
+      </button>
+    </div>
+  )
+  if (isTrying) {
+    return (
+      <div className="toolbar">
+        {modes}
+        <button type="button" onClick={onRestart}>
+          Restart
+        </button>
+      </div>
+    )
+  }
   return (
     <div className="toolbar">
+      {modes}
       {KINDS.map((kind) => (
         <button key={kind} type="button" disabled={!canAdd} onClick={() => onAdd(kind)}>
           Add {kind}

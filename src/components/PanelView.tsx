@@ -25,6 +25,7 @@ import type { Guides } from '../view/snap.ts'
 import { PartView } from './PartView.tsx'
 import { Rulers } from './Rulers.tsx'
 import { useItemDrag } from './useItemDrag.ts'
+import { useTrial, type Trial } from './useTrial.ts'
 import { useViewport } from './useViewport.ts'
 
 /** How far an arrow key moves without a grid, in millimetres. */
@@ -47,14 +48,19 @@ interface PanelViewProps {
   onSelect: (item: Item | null) => void
   onChange: (item: Item, changes: PropertyChanges) => boolean
   onDelete: (item: Item) => void
+  /** While the controls work and nothing can be edited. */
+  trial: Trial | null
 }
 
 /** The front of the enclosure, drawn in millimetres. */
 export function PanelView(props: PanelViewProps) {
-  const { picture, editable, selected, unit, grid, onSelect, onChange, onDelete } = props
+  const { picture, editable, unit, grid, onSelect, onChange, onDelete, trial } = props
+  // The selection comes back after the trial.
+  const selected = trial ? null : props.selected
   const svg = useRef<SVGSVGElement>(null)
   const { scene } = picture
-  const viewport = useViewport(svg, scene.enclosure)
+  const controls = useTrial(picture, trial)
+  const viewport = useViewport(svg, scene.enclosure, controls.takeWheel)
   const { view, size } = viewport
   const scale = view?.scale ?? 1
   const drag = useItemDrag({ picture, editable, scale, unit, grid, onChange })
@@ -75,6 +81,10 @@ export function PanelView(props: PanelViewProps) {
         [-margin, -margin, scene.enclosure.width + 2 * margin, scene.enclosure.height + 2 * margin]
 
   function onPointerDown(event: PointerEvent<SVGSVGElement>) {
+    if (controls.onPointerDown(event)) {
+      event.currentTarget.setPointerCapture(event.pointerId)
+      return
+    }
     if (!event.isPrimary || (event.button !== 0 && event.button !== 1)) return
     event.currentTarget.setPointerCapture(event.pointerId)
     const target = event.target as Element
@@ -82,7 +92,7 @@ export function PanelView(props: PanelViewProps) {
     const index = target.closest<SVGElement>('[data-index]')?.dataset.index
     if (event.button === 1) viewport.beginPan(event)
     else if (handle && selected !== null) drag.begin(event, selected, handle as Handle)
-    else if (index !== undefined) {
+    else if (index !== undefined && !trial) {
       const item = Number(index)
       onSelect(item)
       if (canMove(getLink(picture, item))) drag.begin(event, item)
@@ -92,8 +102,9 @@ export function PanelView(props: PanelViewProps) {
   }
 
   function onPointerUp(event: PointerEvent<SVGSVGElement>) {
+    controls.onPointerUp(event)
     drag.onPointerUp(event)
-    if (!viewport.endPan(event) || event.button !== 0) return
+    if (!viewport.endPan(event) || event.button !== 0 || trial) return
     // The capture hides what is under the pointer.
     const under = document.elementFromPoint(event.clientX, event.clientY)
     onSelect(under?.closest('[data-enclosure]') ? 'enclosure' : null)
@@ -136,17 +147,20 @@ export function PanelView(props: PanelViewProps) {
         <svg
           ref={svg}
           className="panel"
+          data-trying={trial !== null}
           viewBox={viewBox.join(' ')}
           tabIndex={0}
           role="application"
           aria-label="Front view"
           onPointerDown={onPointerDown}
           onPointerMove={(event) => {
+            controls.onPointerMove(event)
             drag.onPointerMove(event)
             viewport.onPointerMove(event)
           }}
           onPointerUp={onPointerUp}
           onPointerCancel={(event) => {
+            controls.onPointerCancel(event)
             drag.onPointerCancel(event)
             viewport.endPan(event)
           }}
@@ -167,12 +181,13 @@ export function PanelView(props: PanelViewProps) {
               key={index}
               data-part={part.kind}
               data-index={index}
-              data-locked={!canMove(getLink(picture, index))}
+              data-locked={trial ? undefined : !canMove(getLink(picture, index))}
+              data-pressed={controls.isPressed(index)}
               data-dragging={drag.isDragging && drag.item === index}
               onPointerEnter={() => setHovered(index)}
               onPointerLeave={() => setHovered(null)}
             >
-              <PartView part={targetOf(index) as Part} />
+              <PartView part={targetOf(index) as Part} angle={controls.angleOf(index)} />
             </g>
           ))}
           {drag.draft?.guides && <GuideLines guides={drag.draft.guides} enclosure={enclosure} />}
@@ -185,7 +200,7 @@ export function PanelView(props: PanelViewProps) {
             />
           )}
         </svg>
-        {view && size && <Rulers view={view} size={size} unit={unit} />}
+        {view && size && !trial && <Rulers view={view} size={size} unit={unit} />}
       </div>
       <footer className="status">
         <span className="description" title={description}>
@@ -207,6 +222,7 @@ export function PanelView(props: PanelViewProps) {
   )
 
   function describe(): string {
+    if (trial) return describeTrial(trial, hovered === null ? undefined : scene.parts[hovered])
     const item = drag.item ?? hovered ?? selected
     const target = item === null ? undefined : targetOf(item)
     if (item === null || !target) return 'Drag parts to move them, drag the background to pan'
@@ -221,6 +237,13 @@ export function PanelView(props: PanelViewProps) {
     const text = `${target.kind}: x ${format(target.x)}, y ${format(target.y)}, ${dimensions} ${unit}`
     return canMove(link) ? text : `${text}; edited in code, because ${lockReason(link)}`
   }
+}
+
+function describeTrial({ isStopped }: Trial, part: Part | undefined): string {
+  if (isStopped) return 'Stopped because of an error; Restart starts again'
+  if (part?.kind === 'button') return 'button: click to press'
+  if (part?.kind === 'encoder') return 'encoder: scroll or drag around to turn, click to press'
+  return 'Click buttons, scroll over encoders to turn them'
 }
 
 /** What the selection surrounds; a display with its bezel. */

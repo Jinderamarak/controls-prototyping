@@ -18,5 +18,6 @@ main.draw((d) => {
   d.text(34, 24, \`\${target}°C\`, { font: "large" });
 });
 
-temp.onTurn((delta) => { target += delta; }); // from milestone 5
+temp.onTurn((delta) => { target += delta; });
+ok.onPress(() => { target = 21; });
 `

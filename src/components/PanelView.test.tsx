@@ -24,6 +24,7 @@ test('draws parts in creation order, controls around their centre', () => {
       onSelect={() => {}}
       onChange={() => true}
       onDelete={() => {}}
+      trial={null}
     />,
   )
 
