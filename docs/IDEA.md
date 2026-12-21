@@ -1,0 +1,125 @@
+# controls-sim
+
+Quickly mock up a physical interface (displays, buttons, rotary encoders, enclosure) and see it before building it. Later, make it interactive.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Source of truth | One JavaScript file defines the hardware, the display content and later the behaviour |
+| Editing | Code and 2D view side by side; dragging a part rewrites its values in the code |
+| View | 2D front view first; optional 3D preview later |
+| Platform | Static web app, no backend |
+| Stack | React + TypeScript + Vite |
+| Display | Real 1-bit pixel grid |
+| Parts | Many displays and many controls in one enclosure |
+| Syntax | Described in [SYNTAX.md](SYNTAX.md) |
+| Units | Every length can carry its own unit; millimetres by default |
+| Output | Save/load that one `.js` file |
+
+## What a project looks like
+
+```js
+// controls-sim v1
+scene.enclosure({ width: "90mm", height: "50mm", radius: "4mm", color: "#222" });
+
+const main = scene.display({
+  x: "10mm", y: "10mm",
+  diagonal: "0.96in", resolution: [128, 64],
+  colors: "oled-blue",
+});
+const ok = scene.button({ x: "50mm", y: "15mm", shape: "round", size: "8mm", color: "red" });
+const temp = scene.encoder({ x: "70mm", y: "25mm", size: "15mm", color: "#888" });
+
+let target = 21;
+
+main.draw((d) => {
+  d.text(0, 0, "Living room", { font: "small" });
+  d.line(0, 12, d.width - 1, 12);
+  d.icon(4, 20, "mdi:thermometer", { size: 24 });
+  d.text(34, 24, `${target}°C`, { font: "large" });
+});
+
+temp.onTurn((delta) => { target += delta; }); // from milestone 5
+```
+
+The language is described in [SYNTAX.md](SYNTAX.md). In short:
+
+- Parts are placed in physical units, display content in pixels.
+- Lengths are strings with a unit; a bare number means millimetres.
+- A display's content is drawn in one callback, which runs again after each event.
+- Icons are Material Design Icons under ESPHome's `mdi:` names, and drawing methods stay close to ESPHome's, so mockups carry over to a device config more easily.
+
+## MVP
+
+**Enclosure**
+- Rectangle with width, height, corner radius and colour
+
+**Display**
+- Diagonal and resolution. Aspect ratio follows from the resolution (assuming square pixels), so it is not a separate setting
+- Foreground and background colour, with presets: blue OLED, white OLED, yellow OLED, black-on-white e-ink, green LCD
+- Size presets for common panels, e.g. 0.96" 128x64
+- Text, lines, rectangles, circles, pixels and icons
+
+**Controls**
+- Button and rotary encoder
+- Shape (round, rectangle with corner radius), size and colour of the surface you touch
+
+**Editor**
+- Code editor with completion for the API, and a preview that updates as you type
+- Errors shown at the line; the last good picture stays visible
+- "Add button / encoder / display" inserts a line of code
+- Select, drag, resize and delete in the view; exact values in a side panel. All of it edits the code
+- Snap to grid, align and centre helpers; zoom and pan
+- Unit choice per value in the side panel, plus a default unit for rulers and measurements
+- One undo history, because every change is a code change
+
+**Saving**
+- Autosave in the browser, plus export/import of the `.js` file
+
+## Not in the MVP
+
+- Interactions, 3D view
+- True-size view (monitor calibration), labels printed on the enclosure
+- Image, share-link and CAD export
+- Greyscale or colour displays, other controls (slider, switch, LED), non-rectangular enclosures
+
+## How dragging edits the code
+
+This is the riskiest part, so it gets a prototype early.
+
+- The code is parsed, and each part is linked to the call that created it.
+- A drag replaces only the changed values in that call. Formatting, comments and everything else stay untouched.
+- The value keeps the unit it was written in: moving `"0.5in"` gives another value in inches.
+- Values that are not plain literals (`x: margin * 2`), and parts created by a call that runs more than once (a loop or function), are locked in the view and marked "edited in code".
+- While dragging, only the preview moves; the code is changed once on release.
+
+## Technical shape
+
+- **Flow:** code → run → scene (enclosure, parts, framebuffers) → view. The scene is always derived and never saved.
+- **Lengths:** converted to millimetres when the scene is built; the original text and unit remain in the code.
+- **Panel:** SVG in millimetre units. Parts can take an optional depth later for 3D.
+- **Display:** 1-bit framebuffer drawn to a canvas, scaled without smoothing.
+- **Fonts and icons:** bitmap fonts in a few sizes, so text stays sharp; icons are turned from vector into 1-bit at the requested size and loaded on demand.
+- **Running code:** in a Web Worker that is stopped on timeout, so an endless loop cannot freeze the editor. A shared project file is somebody else's code, so it must be isolated from the page, saved projects and the network.
+- **Format version:** a comment at the top of the file (`// controls-sim v1`), so old files can be recognised.
+
+## Milestones
+
+1. **Code to panel:** code editor, isolated runner, units, enclosure and parts drawn to scale
+2. **Code round trip:** drag a part and have its values rewritten; locked parts
+3. **Display:** pixel grid, colour presets, text, shapes and icons
+4. **Editor comfort:** side panel, add/resize/delete, snapping, align, autosave, export/import. *MVP complete*
+5. **Interactions:** click buttons, turn encoders with the scroll wheel or by dragging, events, timers, state
+6. **3D preview:** view-only, generated from the same scene
+
+## Open questions
+
+Each has a default, so none blocks milestone 1.
+
+| Question | Default |
+|---|---|
+| Should the pixel gaps or OLED glow be imitated? | No, flat pixels |
+| Which characters must the fonts cover? Czech diacritics? | Latin including Czech |
+| Is generating ESPHome config a long-term goal? | No, only keep names compatible |
+| Where is it hosted? | Run locally until the MVP is done |
