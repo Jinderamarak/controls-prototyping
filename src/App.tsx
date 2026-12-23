@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { CodeEditor, type CodeEditorHandle } from './components/CodeEditor.tsx'
 import { FileBar, type Storage } from './components/FileBar.tsx'
+import { BrowserProjectLink, LocalAccessDialog } from './components/LocalAccessDialog.tsx'
 import { PanelView } from './components/PanelView.tsx'
 import { ProblemList } from './components/ProblemList.tsx'
 import { SidePanel } from './components/SidePanel.tsx'
@@ -81,6 +82,7 @@ export function App() {
     }
   }
   const fileLink = useFileLink(linkAddress, onFile)
+  const { access } = fileLink
   const storage: Storage = linkAddress
     ? { kind: 'file', link: fileLink.state }
     : { kind: 'browser', isSaved }
@@ -135,6 +137,9 @@ export function App() {
 
   return (
     <main className="layout">
+      {(access === 'ask' || access === 'waiting' || access === 'blocked') && (
+        <LocalAccessDialog access={access} onConnect={fileLink.connect} />
+      )}
       <section className="pane" aria-label="Code">
         <FileBar
           code={source.code}
@@ -238,7 +243,11 @@ function LinkMessage({ status }: { status: string }) {
         each session has its own link: ask the agent for a new one.
       </p>
       <p>
-        <a href={location.pathname + location.search}>Open the project kept in this browser</a>
+        Some browsers, such as Safari, may also block connections from a website to this computer.
+        If a new link does not help, open it in another browser.
+      </p>
+      <p>
+        <BrowserProjectLink />
       </p>
     </div>
   )

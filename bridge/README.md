@@ -20,3 +20,5 @@ or to an `mcpServers` config:
 On Windows, a client that cannot start `npx` needs `"command": "cmd", "args": ["/c", "npx", "-y", "controls-prototyping-bridge"]`.
 
 Then ask the agent for a scene; it gives you the link to open. `--app <url>` at the end of the command uses a page at another address. Needs Node 20 or newer.
+
+The page connects to the bridge on your computer, which browsers call local network access, so your browser may ask you to allow it. Claude's built-in browser blocks it by default: open the browser's menu at the top right, allow _Local network access_ for the page, and choose _Try again_ in the page. Safari may refuse without asking; use another browser.

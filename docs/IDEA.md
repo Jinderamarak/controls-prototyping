@@ -128,7 +128,8 @@ An agent writes setup and behaviour, and the user then places the parts by hand.
 - The port is open from the first `open_scene` until the agent's session ends. Each session has a new token, so a new link.
 - When the page and the disk change at once, the disk wins; the page says so, and undo brings its change back.
 - Distributed as one bundled JavaScript file for Node 20 or newer, meant for npm and `npx`.
-- Later: a screenshot tool; hosting, after which an HTTPS page has to reach `127.0.0.1` (Chrome may ask for local network access, Safari is likely to refuse).
+- The hosted page is on HTTPS, so browsers ask for local network access before it reaches `127.0.0.1`, or refuse it. The page explains this in a fullscreen popup before it connects, and says how to allow it when it is blocked. The bridge tells the agent the same, so that it asks the user instead of pasting the scene into the page.
+- Later: a screenshot tool.
 
 ## Open questions
 

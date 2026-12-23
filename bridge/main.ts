@@ -15,6 +15,13 @@ const DEFAULT_APP = 'https://jinderamarak.github.io/controls-prototyping/'
 const { values } = parseArgs({ options: { app: { type: 'string', default: DEFAULT_APP } } })
 const session = createSession({ app: values.app! })
 
+/** Agents otherwise paste the scene into the page, or take the failed connection for a bug. */
+const BROWSER_ACCESS = `The page connects to this computer, which browsers call local network access. Only the user may allow it: ask them to, do not change the permission yourself, and wait until they say it is done.
+- Claude's built-in browser blocks it by default: the user opens the menu at the top right of the browser, allows "Local network access" for the page, and then chooses "Try again" in the page.
+- Other browsers ask after the user chooses "Connect" in the page.
+- If it still does not connect, give the user the link to open in their own browser.
+Never paste the scene into the page's code editor instead: that copy is not linked to the file. Keep editing the file.`
+
 const INSTRUCTIONS = `controls-prototyping mocks up a physical control panel (enclosure, displays, buttons, rotary encoders, printed text) from one JavaScript file. The user sees it in a web page and moves parts there by dragging, which rewrites values in the same file.
 
 Workflow:
@@ -23,7 +30,9 @@ Workflow:
 3. Edit the file with your normal file tools.
 4. After each edit, call check_scene and fix the problems it reports.
 
-The user moves parts in the page, which changes the file at any time: read it again before each edit. Write x, y and sizes of parts as plain values in their own call, such as x: "20mm", so that the user can still drag them. Notes (scene.note) are remarks that only show while editing, such as areas to keep free: respect them when placing parts.`
+The user moves parts in the page, which changes the file at any time: read it again before each edit. Write x, y and sizes of parts as plain values in their own call, such as x: "20mm", so that the user can still drag them. Notes (scene.note) are remarks that only show while editing, such as areas to keep free: respect them when placing parts.
+
+${BROWSER_ACCESS}`
 
 const text = (value: string) => ({ content: [{ type: 'text' as const, text: value }] })
 
@@ -45,7 +54,7 @@ function describeCheck(result: CheckResult): string {
     case 'no-file':
       return 'No scene file is open, or it cannot be read. Call open_scene first.'
     case 'no-page':
-      return `The page is not open, so the scene cannot be checked. Ask the user to open ${result.link}`
+      return `The page is not open, so the scene cannot be checked. Ask the user to open ${result.link}\n\nIf it is open but not connected: ${BROWSER_ACCESS}`
     case 'timeout':
       return `The page has not run the current file yet. The user may be editing it in the page; read the file again and retry. If it keeps happening, ask the user to open ${result.link}`
   }
@@ -78,7 +87,7 @@ server.registerTool(
   async ({ path }) => {
     const { path: absolute, link, created } = await session.open(path)
     return text(
-      `${created ? 'Created' : 'Opened'} ${absolute}.\nThe user can see and edit it at ${link}\nThe link works while this session runs; it is the same for other files opened later.`,
+      `${created ? 'Created' : 'Opened'} ${absolute}.\nThe user can see and edit it at ${link}\nThe link works while this session runs; it is the same for other files opened later.\n\n${BROWSER_ACCESS}`,
     )
   },
 )

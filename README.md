@@ -26,7 +26,19 @@ or to an `mcpServers` config:
 
 On Windows, a client that cannot start `npx` needs `"command": "cmd", "args": ["/c", "npx", "-y", "controls-prototyping-bridge"]`.
 
-The page at <https://jinderamarak.github.io/controls-prototyping/> connects to the bridge on your own computer. The browser may ask to allow access to the local network, and some browsers may block it; then run the page locally as described below.
+The page at <https://jinderamarak.github.io/controls-prototyping/> connects to the bridge on your own computer.
+
+### Local network access
+
+The scene is a file on your computer, so the page has to reach the bridge there, at `127.0.0.1`. Browsers call this local network access and do not let a website do it without your permission. The page explains this before the browser asks, and connects to nothing else on your network.
+
+- **Claude's built-in browser** blocks it by default. Open the browser's menu at the top right, allow _Local network access_ for the page, and choose _Try again_ in the page.
+- **Chrome, Edge, Firefox and Firefox-based browsers such as Zen** may ask when the page connects: choose _Allow_. If you blocked it before, change it in the site permissions next to the address.
+- **Safari** may refuse without asking. Use another browser.
+
+If the agent cannot open the page itself, open its link in your own browser and tell the agent when it is connected. The agent should not paste the scene into the page's editor, because that copy is not linked to the file.
+
+If your browser does not allow it at all, run the page locally as described in [Bridge from a checkout](#bridge-from-a-checkout).
 
 ## Development
 
