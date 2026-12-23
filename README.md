@@ -12,7 +12,7 @@ A local agent (Claude Code or any MCP client) can write the scene file while you
 Add it to Claude Code:
 
 ```sh
-claude mcp add controls-prototyping -- npx -y controls-prototyping-bridge
+claude mcp add controls-prototyping -- npx -y controls-prototyping-bridge@latest
 ```
 
 or to an `mcpServers` config:
@@ -20,11 +20,11 @@ or to an `mcpServers` config:
 ```json
 "controls-prototyping": {
   "command": "npx",
-  "args": ["-y", "controls-prototyping-bridge"]
+  "args": ["-y", "controls-prototyping-bridge@latest"]
 }
 ```
 
-On Windows, a client that cannot start `npx` needs `"command": "cmd", "args": ["/c", "npx", "-y", "controls-prototyping-bridge"]`.
+On Windows, a client that cannot start `npx` needs `"command": "cmd", "args": ["/c", "npx", "-y", "controls-prototyping-bridge@latest"]`.
 
 The page at <https://jinderamarak.github.io/controls-prototyping/> connects to the bridge on your own computer.
 
