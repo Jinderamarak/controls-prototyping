@@ -228,6 +228,7 @@ Events and timers work in the Try mode of the view. In Edit mode the file only r
 | `scene.every(ms, fn)` | Repeatedly; `ms` is at least 1 |
 | `scene.after(ms, fn)` | Once |
 
+- An encoder with `onPress` or `onRelease` is drawn with a dot in its centre, to show that it can be clicked. The dot and the line that shows how far it is turned are not in the 3D view.
 - State is kept in ordinary variables. After each handler, every display redraws. When events come faster than the screen can show them, several share one redraw.
 - A control can have several handlers for the same event; they run in the order they were added.
 - Turning an encoder by several steps at once calls `fn` once, with the total.
@@ -279,11 +280,3 @@ Errors are shown at the line, and the last good picture stays visible:
 - no enclosure, or more than one
 
 A part that reaches outside the enclosure is only a warning, and a note may lie anywhere.
-
-## Why it is this way
-
-- **`"10mm"` instead of `mm(10)`:** it reads well, is easy to parse, and is a single value for the view to rewrite in its original unit. The cost is that lengths in different units cannot be added up; plain millimetre numbers cover calculations.
-- **`draw` callback instead of drawing directly:** the screen always matches the variables, with no clearing or redrawing by hand. It is also close to ESPHome's display lambda.
-- **`height` for texts:** the height of a capital can be checked with a ruler, a font size cannot.
-- **`size` only for diameters:** `width` and `height` mean the same everywhere, and resizing changes one plain value per side.
-- **Drawing names** are ESPHome's in camelCase where a match exists (`filled_rectangle` → `filledRectangle`).

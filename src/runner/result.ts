@@ -46,10 +46,11 @@ export function readRunResult(data: unknown): RunResult {
     if (type === 'done' && isArrayOf(calls, isCall) && isArrayOf(missingIcons, isMissingIcon)) {
       return {
         type,
-        calls: calls.map(({ method, props, pixels, position }) => ({
+        calls: calls.map(({ method, props, pixels, clickable, position }) => ({
           method,
           props,
           pixels,
+          clickable: clickable === true,
           position: readPosition(position),
         })),
         missingIcons: copyIcons(missingIcons),

@@ -39,6 +39,12 @@ test('draws parts in creation order, controls around their centre', () => {
   expect(html.indexOf('data-part="encoder"')).toBeLessThan(html.indexOf('data-part="display"'))
 })
 
+test('marks an encoder that can be clicked', () => {
+  const encoder = { method: 'encoder', props: { x: 20, y: 20, size: 10 } }
+  expect(render(false, encoder)).not.toContain('class="clickable"')
+  expect(render(false, { ...encoder, clickable: true })).toContain('class="clickable"')
+})
+
 test('draws texts and notes under the controls, and notes only while editing', () => {
   const parts = [
     { method: 'button', props: { x: 20, y: 20, size: 10 } },

@@ -13,9 +13,24 @@ add(1); add(2);`
     type: 'done',
     missingIcons: [],
     calls: [
-      { method: 'enclosure', props: { width: 9 }, position: { line: 1, column: 7 } },
-      { method: 'button', props: { x: 1, y: '1mm' }, position: { line: 3, column: 9 } },
-      { method: 'button', props: { x: 2, y: '1mm' }, position: { line: 3, column: 9 } },
+      {
+        method: 'enclosure',
+        props: { width: 9 },
+        clickable: false,
+        position: { line: 1, column: 7 },
+      },
+      {
+        method: 'button',
+        props: { x: 1, y: '1mm' },
+        clickable: false,
+        position: { line: 3, column: 9 },
+      },
+      {
+        method: 'button',
+        props: { x: 2, y: '1mm' },
+        clickable: false,
+        position: { line: 3, column: 9 },
+      },
     ],
   })
 })
@@ -27,6 +42,16 @@ test('accepts events and timers', () => {
     const e = scene.encoder({}); e.onPress(() => {}); e.onTurn(() => {});
     scene.every(100, () => {}); scene.after(100, () => {});`
   expect(run(code).type).toBe('done')
+})
+
+test('notes which controls listen to presses', () => {
+  const code = `
+    scene.encoder({}).onTurn(() => {});
+    scene.encoder({}).onPress(() => {});
+    scene.encoder({}).onRelease(() => {});`
+  expect(run(code)).toMatchObject({
+    calls: [{ clickable: false }, { clickable: true }, { clickable: true }],
+  })
 })
 
 test('ends with a line comment without breaking', () => {

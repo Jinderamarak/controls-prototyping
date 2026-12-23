@@ -94,30 +94,14 @@ export function disposeModel(model: Object3D) {
 }
 
 function makeControl(control: Button | Encoder, toHex: ToHex): Object3D {
-  const { shape, color, kind } = control
+  const { shape, color } = control
   const size =
     shape.type === 'round'
       ? { width: shape.size, height: shape.size, radius: shape.size / 2 }
       : shape
   const depth = Math.max(control.depth, MIN_DEPTH)
-  const block = makeBlock({ ...size, depth, color: toHex(color) })
-  if (kind === 'button') return block
-
-  // The same pointer line as in the front view.
-  const side = Math.min(size.width, size.height)
-  for (const [thickness, lineColor, gap] of [
-    [side * 0.14, '#444444', GAP],
-    [side * 0.07, '#ffffff', 2 * GAP],
-  ] as const) {
-    const length = side * 0.22 + thickness
-    const line = new Mesh(
-      new PlaneGeometry(thickness, length),
-      new MeshStandardMaterial({ color: lineColor }),
-    )
-    line.position.set(0, side * 0.31, depth + gap)
-    block.add(line)
-  }
-  return block
+  // The marks of an encoder in the front view are not on the real knob, so they are left out.
+  return makeBlock({ ...size, depth, color: toHex(color) })
 }
 
 function makeText(text: PrintedText, toHex: ToHex, drawText: DrawText): Object3D {

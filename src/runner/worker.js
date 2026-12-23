@@ -97,7 +97,10 @@ self.onmessage = ({ data: { code, icons, live } }) => {
 
   const eventKey = (callIndex, name) => `${callIndex}:${name}`
 
-  /** Makes the methods that add handlers to the part recorded last, e.g. `onPress`. */
+  /**
+   * Makes the methods that add handlers to the part recorded last, e.g. `onPress`. The call notes
+   * whether it can be clicked, which the view shows.
+   */
   function eventMethods(...names) {
     const callIndex = calls.length - 1
     return Object.fromEntries(
@@ -105,6 +108,7 @@ self.onmessage = ({ data: { code, icons, live } }) => {
         name,
         (fn) => {
           requireFunction(name, fn)
+          if (name !== 'onTurn') calls[callIndex].clickable = true
           const key = eventKey(callIndex, name)
           listeners.set(key, [...(listeners.get(key) ?? []), fn])
         },

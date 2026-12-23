@@ -17,6 +17,8 @@ export interface SceneCall {
   props: unknown
   /** What was drawn, for a display. */
   pixels?: unknown
+  /** Whether the file listens to presses, for a button or an encoder. */
+  clickable?: boolean
   position?: SourcePosition
 }
 
@@ -80,6 +82,8 @@ export interface Button extends Control {
 export interface Encoder extends Control {
   kind: 'encoder'
   steps: number
+  /** Whether pressing it does anything. */
+  clickable: boolean
 }
 
 export type TextFont = 'sans' | 'serif' | 'mono'

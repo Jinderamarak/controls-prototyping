@@ -42,6 +42,7 @@ test('fills in defaults and converts lengths', () => {
         depth: 12,
         color: '#888',
         steps: 20,
+        clickable: false,
       },
     ],
   })

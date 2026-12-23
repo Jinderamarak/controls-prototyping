@@ -66,6 +66,7 @@ export function buildScene(
             kind: 'encoder',
             ...readControl(props, 'encoder'),
             steps: props.steps(),
+            clickable: call.clickable ?? false,
           },
           call,
         })

@@ -38,8 +38,7 @@ test('puts the parts on the front of the enclosure, in their exact size', () => 
 
   expect(bounds(body)).toEqual([0, -50, -25, 90, 0, 0])
   expect(bounds(button)).toEqual([16, -14, 0, 24, -6, 3])
-  // The pointer line lies just above the top.
-  expect(bounds(encoder)).toEqual([55, -33, 0, 65, -27, 12.1])
+  expect(bounds(encoder)).toEqual([55, -33, 0, 65, -27, 12])
 })
 
 test.each([
@@ -95,7 +94,6 @@ test('knows which item each object belongs to', () => {
   expect(itemOf(body)).toBe('enclosure')
   // The note is counted, although it is not in the model.
   expect(itemOf(encoder)).toBe(1)
-  expect(itemOf(encoder.children[0])).toBe(1)
   expect(itemOf(display.children[0])).toBe(2)
   expect(itemOf(body.parent)).toBe(null)
 })
@@ -123,6 +121,6 @@ test('frees everything it made', () => {
     }
   })
   disposeModel(model)
-  expect(count).toBe(16)
+  expect(count).toBe(12)
   expect(disposed).toBe(count)
 })

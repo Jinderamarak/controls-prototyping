@@ -120,7 +120,7 @@ interface ControlViewProps {
 }
 
 function ControlView({ control, angle }: ControlViewProps) {
-  const { kind, x, y, shape, color } = control
+  const { x, y, shape, color } = control
   const { width, height } = boxOf(control)
   return (
     <g transform={`translate(${x} ${y})`}>
@@ -133,19 +133,36 @@ function ControlView({ control, angle }: ControlViewProps) {
         rx={shape.type === 'round' ? shape.size / 2 : shape.radius}
         fill={color}
       />
-      {kind === 'encoder' && <EncoderMark size={Math.min(width, height)} angle={angle} />}
+      {control.kind === 'encoder' && (
+        <EncoderMark size={Math.min(width, height)} angle={angle} isClickable={control.clickable} />
+      )}
     </g>
   )
 }
 
-/** The pointer line that tells a knob from a button; two tones keep it visible on any colour. */
-function EncoderMark({ size, angle }: { size: number; angle: number }) {
+interface EncoderMarkProps {
+  size: number
+  angle: number
+  isClickable: boolean
+}
+
+/**
+ * The pointer line that tells a knob from a button, and a dot in the centre when it can be clicked.
+ * Two tones keep them visible on any colour.
+ */
+function EncoderMark({ size, angle, isClickable }: EncoderMarkProps) {
   const thickness = size * 0.07
   const line = { y1: -size * 0.42, y2: -size * 0.2, strokeLinecap: 'round' } as const
   return (
     <g transform={`rotate(${angle})`}>
       <line {...line} stroke="#000" strokeOpacity={0.45} strokeWidth={thickness * 2} />
       <line {...line} stroke="#fff" strokeWidth={thickness} />
+      {isClickable && (
+        <g className="clickable">
+          <circle r={size * 0.11} fill="#000" fillOpacity={0.45} />
+          <circle r={size * 0.075} fill="#fff" />
+        </g>
+      )}
     </g>
   )
 }
