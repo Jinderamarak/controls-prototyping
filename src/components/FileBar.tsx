@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import type { LinkState } from '../link/fileLink.ts'
 
-const FILE_NAME = 'controls-sim.js'
+const FILE_NAME = 'controls-prototyping.js'
 
 /** Where the code is kept: in this browser, or in a file through the agent's bridge. */
 export type Storage = { kind: 'browser'; isSaved: boolean } | { kind: 'file'; link: LinkState }

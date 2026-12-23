@@ -1,7 +1,7 @@
 import { UNITS, type Unit } from './scene/units.ts'
 
-const PROJECT_KEY = 'controls-sim:project'
-const SETTINGS_KEY = 'controls-sim:settings'
+const PROJECT_KEY = 'controls-prototyping:project'
+const SETTINGS_KEY = 'controls-prototyping:settings'
 
 export interface Settings {
   /** For rulers, measurements and values that the view adds. */

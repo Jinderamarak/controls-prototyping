@@ -1,4 +1,4 @@
-# controls-sim
+# controls-prototyping
 
 Mock up a physical interface (displays, buttons, rotary encoders, printed text, enclosure) in code and see it before building it.
 
@@ -21,21 +21,21 @@ The built `bridge/dist/main.mjs` is one file without dependencies and runs on an
 Add it to Claude Code:
 
 ```sh
-claude mcp add controls-sim -- node X:/controls-sim/bridge/dist/main.mjs
+claude mcp add controls-prototyping -- node /path/to/controls-prototyping/bridge/dist/main.mjs
 ```
 
 or to an `mcpServers` config:
 
 ```json
-"controls-sim": {
+"controls-prototyping": {
   "command": "node",
-  "args": ["X:/controls-sim/bridge/dist/main.mjs"]
+  "args": ["/path/to/controls-prototyping/bridge/dist/main.mjs"]
 }
 ```
 
 Use the path of your checkout. The page has to run at `http://localhost:5173/` (`npm run dev`); `--app <url>` after the path sets another address.
 
-Once the bridge is published to npm, the command will be `npx -y controls-sim-bridge` (`"command": "npx", "args": ["-y", "controls-sim-bridge"]`). On Windows, a client that cannot start `npx` needs `"command": "cmd", "args": ["/c", "npx", "-y", "controls-sim-bridge"]`.
+Once the bridge is published to npm, the command will be `npx -y controls-prototyping-bridge` (`"command": "npx", "args": ["-y", "controls-prototyping-bridge"]`). On Windows, a client that cannot start `npx` needs `"command": "cmd", "args": ["/c", "npx", "-y", "controls-prototyping-bridge"]`.
 
 ## Development
 

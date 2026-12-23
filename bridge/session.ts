@@ -7,7 +7,7 @@ import { openSceneFile, type SceneFile } from './sceneFile.ts'
 
 const CHECK_TIMEOUT_MS = 15_000
 
-export const NEW_SCENE = `// controls-sim v1
+export const NEW_SCENE = `// controls-prototyping v1
 scene.enclosure({ width: "90mm", height: "50mm", radius: "4mm", color: "#222" });
 `
 

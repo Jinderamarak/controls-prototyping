@@ -1,9 +1,9 @@
 # Scene language
 
-How a controls-sim project file is written. For what the app does and why, see [IDEA.md](IDEA.md).
+How a controls-prototyping project file is written. For what the app does and why, see [IDEA.md](IDEA.md).
 
 ```js
-// controls-sim v1
+// controls-prototyping v1
 scene.enclosure({ width: "90mm", height: "50mm", radius: "4mm", color: "#222" });
 
 const main = scene.display({
@@ -30,7 +30,7 @@ ok.onPress(() => { target = 21; });
 ## File
 
 - A project is one plain JavaScript file.
-- The first line is the version comment, `// controls-sim v1`.
+- The first line is the version comment, `// controls-prototyping v1`.
 - `scene` is provided; there is nothing to import, and imports are not available.
 - Variables, functions, loops and conditions all work. [Parts made in a loop](#what-the-view-can-edit) cannot be dragged, though.
 

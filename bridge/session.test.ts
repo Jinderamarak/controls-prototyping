@@ -14,7 +14,7 @@ let session: Session
 const sockets: WebSocket[] = []
 
 beforeEach(() => {
-  folder = mkdtempSync(join(tmpdir(), 'controls-sim-'))
+  folder = mkdtempSync(join(tmpdir(), 'controls-prototyping-'))
   // Away from the default port, so that a running bridge does not get in the way.
   session = createSession({
     app: APP,

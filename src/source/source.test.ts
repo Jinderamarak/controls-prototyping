@@ -164,8 +164,8 @@ test('adds a part after the last one, before the drawing code', () => {
 
 test('adds a part to a file without any, under a free name', () => {
   expect(add('')).toBe('const button1 = scene.button({ x: 1 });\n')
-  expect(add('// controls-sim v1\nlet button1\n')).toBe(
-    '// controls-sim v1\nlet button1\nconst button2 = scene.button({ x: 1 });\n',
+  expect(add('// controls-prototyping v1\nlet button1\n')).toBe(
+    '// controls-prototyping v1\nlet button1\nconst button2 = scene.button({ x: 1 });\n',
   )
 })
 

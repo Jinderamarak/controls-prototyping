@@ -8,7 +8,7 @@ let folder: string
 let file: SceneFile | undefined
 
 beforeEach(() => {
-  folder = mkdtempSync(join(tmpdir(), 'controls-sim-'))
+  folder = mkdtempSync(join(tmpdir(), 'controls-prototyping-'))
 })
 afterEach(() => {
   file?.dispose()

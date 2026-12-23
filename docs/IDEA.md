@@ -1,4 +1,4 @@
-# controls-sim
+# controls-prototyping
 
 Quickly mock up a physical interface (displays, buttons, rotary encoders, enclosure) and see it before building it. Later, make it interactive.
 
@@ -21,7 +21,7 @@ Quickly mock up a physical interface (displays, buttons, rotary encoders, enclos
 ## What a project looks like
 
 ```js
-// controls-sim v1
+// controls-prototyping v1
 scene.enclosure({ width: "90mm", height: "50mm", radius: "4mm", color: "#222" });
 
 const main = scene.display({
@@ -105,7 +105,7 @@ This is the riskiest part, so it gets a prototype early.
 - **Display:** 1-bit framebuffer, drawn as an SVG path of its lit pixels, so it stays sharp when a pixel is not a whole number of screen pixels.
 - **Fonts and icons:** bitmap fonts in a few sizes, so text stays sharp; icons are turned from vector into 1-bit at the requested size and loaded on demand.
 - **Running code:** in a Web Worker that is stopped on timeout, so an endless loop cannot freeze the editor. A shared project file is somebody else's code, so it must be isolated from the page, saved projects and the network. In Try mode the worker stays alive between events and has to answer regular checks.
-- **Format version:** a comment at the top of the file (`// controls-sim v1`), so old files can be recognised.
+- **Format version:** a comment at the top of the file (`// controls-prototyping v1`), so old files can be recognised.
 
 ## Milestones
 

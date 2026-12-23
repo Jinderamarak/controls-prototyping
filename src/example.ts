@@ -1,4 +1,4 @@
-export const EXAMPLE = `// controls-sim v1
+export const EXAMPLE = `// controls-prototyping v1
 scene.enclosure({ width: "90mm", height: "50mm", radius: "4mm", color: "#222" });
 
 const main = scene.display({

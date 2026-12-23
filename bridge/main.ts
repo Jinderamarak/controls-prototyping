@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// MCP server that connects a coding agent to the controls-sim page. It talks MCP over stdio, so
+// MCP server that connects a coding agent to the controls-prototyping page. It talks MCP over stdio, so
 // stdout belongs to the protocol and logs go to stderr.
 import { parseArgs } from 'node:util'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -14,7 +14,7 @@ const DEFAULT_APP = 'http://localhost:5173/'
 const { values } = parseArgs({ options: { app: { type: 'string', default: DEFAULT_APP } } })
 const session = createSession({ app: values.app! })
 
-const INSTRUCTIONS = `controls-sim mocks up a physical control panel (enclosure, displays, buttons, rotary encoders, printed text) from one JavaScript file. The user sees it in a web page and moves parts there by dragging, which rewrites values in the same file.
+const INSTRUCTIONS = `controls-prototyping mocks up a physical control panel (enclosure, displays, buttons, rotary encoders, printed text) from one JavaScript file. The user sees it in a web page and moves parts there by dragging, which rewrites values in the same file.
 
 Workflow:
 1. Call scene_guide once to learn the scene language before writing a scene.
@@ -51,7 +51,7 @@ function describeCheck(result: CheckResult): string {
 }
 
 const server = new McpServer(
-  { name: 'controls-sim', version: '0.1.0' },
+  { name: 'controls-prototyping', version: '0.1.0' },
   { instructions: INSTRUCTIONS },
 )
 
@@ -60,7 +60,7 @@ server.registerTool(
   {
     title: 'Scene language guide',
     description:
-      'Returns the reference for the controls-sim scene language. Read it before writing a scene.',
+      'Returns the reference for the controls-prototyping scene language. Read it before writing a scene.',
     annotations: { readOnlyHint: true },
   },
   async () => text(syntax),
@@ -71,7 +71,7 @@ server.registerTool(
   {
     title: 'Open a scene file',
     description:
-      'Links a scene file to the controls-sim page and returns the link for the user to open. Creates the file with an empty enclosure if it does not exist. A relative path is resolved against the working directory; an absolute path is safer.',
+      'Links a scene file to the controls-prototyping page and returns the link for the user to open. Creates the file with an empty enclosure if it does not exist. A relative path is resolved against the working directory; an absolute path is safer.',
     inputSchema: { path: z.string().min(1).describe('Path of the .js scene file') },
   },
   async ({ path }) => {
@@ -111,4 +111,4 @@ process.on('SIGTERM', shutdown)
 const transport = new StdioServerTransport()
 transport.onclose = shutdown
 await server.connect(transport)
-console.error(`controls-sim bridge ready; the page is ${values.app}`)
+console.error(`controls-prototyping bridge ready; the page is ${values.app}`)

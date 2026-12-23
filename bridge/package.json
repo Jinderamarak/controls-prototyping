@@ -1,10 +1,10 @@
 {
-  "name": "controls-sim-bridge",
+  "name": "controls-prototyping-bridge",
   "version": "0.1.0",
-  "description": "MCP server that lets a coding agent write a controls-sim scene file while the user edits it in the browser",
+  "description": "MCP server that lets a coding agent write a controls-prototyping scene file while the user edits it in the browser",
   "type": "module",
   "bin": {
-    "controls-sim-bridge": "dist/main.mjs"
+    "controls-prototyping-bridge": "dist/main.mjs"
   },
   "files": [
     "dist"
