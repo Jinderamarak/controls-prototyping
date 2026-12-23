@@ -2,6 +2,12 @@
   "name": "controls-prototyping-bridge",
   "version": "0.1.0",
   "description": "MCP server that lets a coding agent write a controls-prototyping scene file while the user edits it in the browser",
+  "homepage": "https://github.com/Jinderamarak/controls-prototyping#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jinderamarak/controls-prototyping.git",
+    "directory": "bridge"
+  },
   "type": "module",
   "bin": {
     "controls-prototyping-bridge": "dist/main.mjs"

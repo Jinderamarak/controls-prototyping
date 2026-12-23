@@ -7,9 +7,10 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import syntax from '../docs/SYNTAX.md?raw'
 import type { Problem } from '../src/scene/types.ts'
+import packageInfo from './package.json' with { type: 'json' }
 import { createSession, type CheckResult } from './session.ts'
 
-const DEFAULT_APP = 'http://localhost:5173/'
+const DEFAULT_APP = 'https://jinderamarak.github.io/controls-prototyping/'
 
 const { values } = parseArgs({ options: { app: { type: 'string', default: DEFAULT_APP } } })
 const session = createSession({ app: values.app! })
@@ -51,7 +52,7 @@ function describeCheck(result: CheckResult): string {
 }
 
 const server = new McpServer(
-  { name: 'controls-prototyping', version: '0.1.0' },
+  { name: 'controls-prototyping', version: packageInfo.version },
   { instructions: INSTRUCTIONS },
 )
 

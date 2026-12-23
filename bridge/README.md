@@ -1,0 +1,22 @@
+# controls-prototyping-bridge
+
+MCP server that lets a coding agent write a [controls-prototyping](https://github.com/Jinderamarak/controls-prototyping) scene file, a mock-up of a physical control panel, while you move its parts in the browser. It keeps the [page](https://jinderamarak.github.io/controls-prototyping/) and the file on disk in step.
+
+Add it to Claude Code:
+
+```sh
+claude mcp add controls-prototyping -- npx -y controls-prototyping-bridge
+```
+
+or to an `mcpServers` config:
+
+```json
+"controls-prototyping": {
+  "command": "npx",
+  "args": ["-y", "controls-prototyping-bridge"]
+}
+```
+
+On Windows, a client that cannot start `npx` needs `"command": "cmd", "args": ["/c", "npx", "-y", "controls-prototyping-bridge"]`.
+
+Then ask the agent for a scene; it gives you the link to open. `--app <url>` at the end of the command uses a page at another address. Needs Node 20 or newer.
